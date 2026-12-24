@@ -2,6 +2,7 @@ import React, { useCallback, useMemo, useState } from 'react';
 import RewardBanner from '../components/RewardBanner';
 import { IconBack } from '../components/Icons';
 import { gamesData, getGameBestLabel } from '../utils/dataHelpers';
+import { triggerSectionDirectLink } from '../utils/directLink';
 import { ColorFocusGame, MemoryMatchGame, MentalMathGame, SequenceMemoryGame } from '../games/BrainGames';
 import { OddOneOutGame, QuickWitGame, RiddlesGame, WordScrambleGame } from '../games/WordLogicGames';
 import {
@@ -69,6 +70,7 @@ export default function GamePlayerPage({
   const bestLabel = getGameBestLabel(game.type, state);
 
   const start = () => {
+    triggerSectionDirectLink('games');
     setResult(null);
     setReceipt(null);
     setRoundKey((k) => k + 1);

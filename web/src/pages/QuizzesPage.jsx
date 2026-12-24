@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import Footer from '../components/Footer';
 import { quizzesData } from '../utils/dataHelpers';
+import { triggerSectionDirectLink } from '../utils/directLink';
 
 const DIFFICULTIES = ['الكل', 'سهل', 'متوسط', 'متقدم'];
 
@@ -20,7 +21,7 @@ export default function QuizzesPage({ state, navigate }) {
           <h1 style={{ margin: 0, fontSize: '1.45rem' }}>تصنيفات الاختبارات</h1>
           <p>6 تصنيفات مستقلة مفعّلة (20 سؤالاً أصلياً لكل تصنيف) بالإضافة إلى 6 اختبارات سريعة وتحدي اليوم</p>
         </div>
-        <button type="button" className="btn btn-gold" onClick={() => navigate('/quiz/daily')}>
+        <button type="button" className="btn btn-gold" onClick={() => { triggerSectionDirectLink('quizzes'); navigate('/quiz/daily'); }}>
           تحدي اليوم
         </button>
       </div>
@@ -34,7 +35,14 @@ export default function QuizzesPage({ state, navigate }) {
               key={cat.id}
               type="button"
               className="card card-interactive"
-              onClick={() => (cat.isActive && cat.quizId ? navigate(`/quiz/${cat.quizId}`) : setComingSoon(cat))}
+              onClick={() => {
+                if (cat.isActive && cat.quizId) {
+                  triggerSectionDirectLink('quizzes');
+                  navigate(`/quiz/${cat.quizId}`);
+                } else {
+                  setComingSoon(cat);
+                }
+              }}
               style={{ borderTop: `3px solid ${cat.isActive ? cat.accentColor : 'var(--border)'}`, opacity: cat.isActive ? 1 : 0.78 }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 6, marginBottom: 6 }}>
@@ -71,7 +79,7 @@ export default function QuizzesPage({ state, navigate }) {
                 key={quiz.id}
                 type="button"
                 className="card card-interactive"
-                onClick={() => navigate(`/quiz/${quiz.id}`)}
+                onClick={() => { triggerSectionDirectLink('quizzes'); navigate(`/quiz/${quiz.id}`); }}
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6 }}>
                   <span className="pill">{quiz.difficulty} • {quiz.questions.length} أسئلة</span>

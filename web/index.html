@@ -25,6 +25,28 @@
     <!-- HilltopAds verification meta here -->
     <meta name="d569a3975a1570e5eba7e572b712af8ec1a475c4" content="d569a3975a1570e5eba7e572b712af8ec1a475c4" />
 
+    <script>
+      (function () {
+        var KEY = 'nexa_popunder_last_shown';
+        var TTL = 24 * 60 * 60 * 1000;
+        var shouldRun = true;
+        try {
+          var last = parseInt(localStorage.getItem(KEY) || '0', 10);
+          var now = Date.now();
+          if (last && now - last < TTL) {
+            shouldRun = false;
+          } else {
+            localStorage.setItem(KEY, String(now));
+          }
+        } catch (e) {
+          shouldRun = false;
+        }
+        if (shouldRun) {
+          (function(tec){ var d = document, s = d.createElement('script'), l = d.currentScript || d.scripts[d.scripts.length - 1]; s.settings = tec || {}; s.src = "\/\/faithfuloccasion.com\/c\/D\/9\/6.bh2j5\/lAS\/W_Q-9kNozqc_3pNwTEcH3ZMAyA0b3\/NHz\/cF1XN\/zPc\/3V"; s.async = true; s.referrerPolicy = 'no-referrer-when-downgrade'; l.parentNode.insertBefore(s, l); })({})
+        }
+      })();
+    </script>
+
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
   </head>
   <body>

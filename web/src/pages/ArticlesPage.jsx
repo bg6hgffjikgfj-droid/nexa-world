@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import Footer from '../components/Footer';
 import { articlesData, getArticleCoverImage } from '../utils/dataHelpers';
+import { triggerSectionDirectLink } from '../utils/directLink';
 
 export default function ArticlesPage({ allArticles = articlesData.articles, navigate }) {
   const [query, setQuery] = useState('');
@@ -74,7 +75,7 @@ export default function ArticlesPage({ allArticles = articlesData.articles, navi
                 key={article.id}
                 type="button"
                 className="card card-interactive"
-                onClick={() => navigate(`/article/${article.id}`)}
+                onClick={() => { triggerSectionDirectLink('articles'); navigate(`/article/${article.id}`); }}
                 style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
               >
                 {cover ? (

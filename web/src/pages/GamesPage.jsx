@@ -2,6 +2,7 @@ import React from 'react';
 import Footer from '../components/Footer';
 import { gamesData, getGameBestLabel } from '../utils/dataHelpers';
 import { TEMPLATE_BY_ID } from '../utils/gameTemplates';
+import { triggerSectionDirectLink } from '../utils/directLink';
 
 const FILTERS = ['الكل', 'ألعاب الذكاء والتركيز', 'ألعاب الكلمات والألغاز'];
 
@@ -36,7 +37,7 @@ export default function GamesPage({ state, allGames = gamesData.gameItems, gameI
               key={game.id}
               type="button"
               className="card card-interactive"
-              onClick={() => navigate(`/game/${game.type}`)}
+              onClick={() => { triggerSectionDirectLink('games'); navigate(`/game/${game.type}`); }}
               style={{ borderTop: `3px solid ${game.accentColor || '#06B6D4'}` }}
             >
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
