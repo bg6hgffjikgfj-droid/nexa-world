@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Nexa World</string>
+    <string name="brand_slogan">عالم المعرفة والتحديات التعليمية</string>
+    <string name="hero_subtitle">اكتشف معلومات جديدة، اختبر ذكاءك، واستمتع بالتعلم</string>
+    <string name="action_start_challenge">ابدأ التحدي الآن</string>
+    <string name="action_explore_quizzes">استكشف الاختبارات</string>
+    <string name="nav_home">الرئيسية</string>
+    <string name="nav_quizzes">الاختبارات</string>
+    <string name="nav_games">الألعاب</string>
+    <string name="nav_challenges">التحديات</string>
+    <string name="nav_articles">المقالات</string>
+    <string name="nav_about">من نحن</string>
+    <string name="nav_search">بحث</string>
+    <string name="nav_privacy">سياسة الخصوصية</string>
+    <string name="nav_terms">شروط الاستخدام</string>
+    <string name="nav_contact">اتصل بنا</string>
+    <string name="ad_banner_label">مساحة إعلانية محجوزة — Banner</string>
+    <string name="ad_banner_hint">مكان مخصص للإعلانات المستقبلية بدون أكواد حالياً</string>
+    <string name="empty_search_title">لا توجد نتائج مطابقة</string>
+    <string name="empty_search_desc">جرّب البحث بكلمة مختلفة مثل: العلوم، التاريخ، الذاكرة، اللغة العربية أو الكلمات.</string>
+    <string name="empty_bookmarks_title">لا توجد حقائق محفوظة بعد</string>
+    <string name="empty_bookmarks_desc">اضغط على أيقونة الحفظ بجانب أي معلومة لإضافتها إلى مفضلتك المحلية.</string>
+    <string name="offline_notice">تعمل جميع التفضيلات والمحفوظات محلياً على جهازك فقط دون تسجيل دخول أو بيانات شخصية.</string>
+</resources>

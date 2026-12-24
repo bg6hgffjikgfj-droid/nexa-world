@@ -1,0 +1,6 @@
+{
+  "name": "Nexa World",
+  "description": "عالم المعرفة والتحديات التعليمية — اختبارات ثقافية، ألعاب ذكاء وكلمات، تحدي يومي، مقالات وحقائق تعليمية بالعربية بدون إنترنت أو تسجيل دخول.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

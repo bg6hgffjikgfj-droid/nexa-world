@@ -1,0 +1,27 @@
+{
+  "name": "Nexa World — عالم المعرفة والتحديات التعليمية",
+  "short_name": "Nexa World",
+  "description": "منصة عربية تعليمية تضم اختبارات تفاعلية، 8 ألعاب ذهنية، 43 مقالاً معرفياً، وحقائق تعليمية مع نظام نقاط ومستويات محلي.",
+  "lang": "ar",
+  "dir": "rtl",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "theme_color": "#0B1B3B",
+  "background_color": "#07132B",
+  "icons": [
+    {
+      "src": "/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}
