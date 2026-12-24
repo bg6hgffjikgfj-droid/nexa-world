@@ -1,0 +1,9 @@
+name = "nexa-world"
+compatibility_date = "2025-09-01"
+
+[build]
+command = "cd web && npm install && npm run build"
+
+[assets]
+directory = "./web/dist"
+not_found_handling = "single-page-application"
