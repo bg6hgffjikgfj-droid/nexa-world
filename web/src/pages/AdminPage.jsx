@@ -8,6 +8,7 @@ import {
   fetchAdminArticles,
   fetchArticleById,
   loginAdmin,
+  seedEmbeddedData,
   updateArticle,
 } from '../utils/api';
 import { articlesData } from '../utils/dataHelpers';
@@ -40,6 +41,8 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
   const [form, setForm] = useState(EMPTY_FORM);
   const [previewError, setPreviewError] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [seeding, setSeeding] = useState(false);
+  const [seedResult, setSeedResult] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
   const showToast = useCallback((type, text) => {
@@ -99,6 +102,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     setMode('list');
     setForm(EMPTY_FORM);
     setPreviewError(false);
+    setSeedResult(null);
     setBannerMsg({ type: '', text: '' });
   };
 
@@ -206,6 +210,28 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
       }
     } finally {
       setSaving(false);
+    }
+  };
+
+  const handleSeedEmbedded = async () => {
+    setSeeding(true);
+    setBannerMsg({ type: '', text: '' });
+    try {
+      const res = await seedEmbeddedData(token);
+      setSeedResult(res);
+      showToast(
+        'success',
+        `تم ترحيل البيانات بنجاح: ${res.articles} مقالاً، ${res.games} ألعاب، ${res.game_items} عنصر لعبة.`
+      );
+      await loadList(token);
+      if (typeof onArticlesChanged === 'function') await onArticlesChanged();
+      if (typeof onGamesChanged === 'function') await onGamesChanged();
+    } catch (err) {
+      if (!handleUnauthorized(err)) {
+        showToast('error', err.message);
+      }
+    } finally {
+      setSeeding(false);
     }
   };
 
@@ -338,6 +364,29 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
           {bannerMsg.text}
         </div>
       )}
+
+      {/* Temporary migration action to copy bundled articles & games into D1 safely */}
+      <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12 }}>
+        <div style={{ flex: '1 1 200px', minWidth: 0 }}>
+          <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>ترحيل مؤقت إلى D1</div>
+          <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
+            ينسخ المقالات والألعاب المدمجة إلى القاعدة باستخدام INSERT OR REPLACE دون حذف الملفات المدمجة.
+          </div>
+          {seedResult && (
+            <div style={{ fontSize: '0.78rem', color: 'var(--success)', marginTop: 4, fontWeight: 700 }}>
+              آخر نتيجة: {seedResult.articles} articles • {seedResult.games} games • {seedResult.game_items} game_items
+            </div>
+          )}
+        </div>
+        <button
+          type="button"
+          className="btn btn-outline"
+          onClick={handleSeedEmbedded}
+          disabled={seeding || saving}
+        >
+          {seeding ? 'جارٍ الترحيل...' : 'ترحيل المقالات والألعاب إلى القاعدة'}
+        </button>
+      </div>
 
       {activeTab === 'apps' && (
         <AdminAppsTab

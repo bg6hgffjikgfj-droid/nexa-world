@@ -1,5 +1,6 @@
 import { onRequestPost as adminLoginPost } from '../web/functions/api/admin/login.js';
 import { onRequestGet as adminArticlesGet } from '../web/functions/api/admin/articles.js';
+import { onRequestPost as adminSeedEmbeddedPost } from '../web/functions/api/admin/seed-embedded.js';
 import {
   onRequestGet as articlesGet,
   onRequestPost as articlesPost,
@@ -62,6 +63,12 @@ async function handleApiRequest(request, env, ctx) {
   // GET /api/admin/articles
   if (pathname === '/api/admin/articles') {
     if (method === 'GET') return adminArticlesGet(baseContext);
+    return errorJson('طريقة الطلب غير مسموحة.', 405);
+  }
+
+  // POST /api/admin/seed-embedded — idempotent migration of bundled articles/games into D1
+  if (pathname === '/api/admin/seed-embedded') {
+    if (method === 'POST') return adminSeedEmbeddedPost(baseContext);
     return errorJson('طريقة الطلب غير مسموحة.', 405);
   }
 

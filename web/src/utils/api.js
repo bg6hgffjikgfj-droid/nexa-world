@@ -139,3 +139,24 @@ export async function deleteArticle(token, id) {
   if (!res.ok) throw makeError(data, 'تعذر حذف المقال.');
   return data;
 }
+
+export async function seedEmbeddedData(token) {
+  const res = await fetchWithTimeout(
+    '/api/admin/seed-embedded',
+    {
+      method: 'POST',
+      headers: authHeaders(token, { Accept: 'application/json' }),
+    },
+    60000
+  );
+  const data = await readJsonSafe(res);
+  if (res.status === 401) {
+    const err = makeError(data, 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً.');
+    err.status = 401;
+    throw err;
+  }
+  if (!res.ok || !data?.seeded) {
+    throw makeError(data, 'تعذر ترحيل البيانات المدمجة إلى قاعدة البيانات.');
+  }
+  return data;
+}
