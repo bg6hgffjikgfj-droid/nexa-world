@@ -1,13 +1,13 @@
 const TOKEN_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 
 export const ARTICLE_CATEGORIES = [
-  { id: 'science', title: 'معلومات عامة وحقائق علمية' },
-  { id: 'tech_ai', title: 'التكنولوجيا والذكاء الاصطناعي' },
-  { id: 'history', title: 'التاريخ والحضارات' },
-  { id: 'geography', title: 'الجغرافيا والدول' },
-  { id: 'islamic', title: 'الثقافة الإسلامية' },
-  { id: 'english', title: 'تعلم اللغة الإنجليزية' },
-  { id: 'learning_skills', title: 'نصائح التعلم وتنمية المهارات' },
+  { id: 'cat_art_science', title: 'معلومات عامة وحقائق علمية' },
+  { id: 'cat_art_tech_ai', title: 'التكنولوجيا والذكاء الاصطناعي' },
+  { id: 'cat_art_history', title: 'التاريخ والحضارات' },
+  { id: 'cat_art_geography', title: 'الجغرافيا والدول' },
+  { id: 'cat_art_islamic', title: 'الثقافة الإسلامية' },
+  { id: 'cat_art_english', title: 'تعلم اللغة الإنجليزية' },
+  { id: 'cat_art_learning', title: 'نصائح التعلم وتنمية المهارات' },
 ];
 
 export const PUBLIC_CACHE_HEADERS = {
