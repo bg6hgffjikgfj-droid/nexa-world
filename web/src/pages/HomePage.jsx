@@ -11,6 +11,38 @@ import {
 } from '../utils/dataHelpers';
 import { computeLevelInfo, effectiveStreak, todayIsoDate } from '../utils/progress';
 
+const DIRECT_LINK_AD_URL = 'https://motionless-bus.com/rX5Lb1';
+
+function DirectLinkAdButton() {
+  return (
+    <div style={{ display: 'inline-flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+      <span style={{ fontSize: '0.62rem', lineHeight: 1, color: 'var(--text-muted)', fontWeight: 600 }}>
+        إعلان
+      </span>
+      <a
+        href={DIRECT_LINK_AD_URL}
+        target="_blank"
+        rel="noopener noreferrer sponsored"
+        className="link-btn"
+        style={{
+          color: 'var(--gold-accent)',
+          textDecoration: 'none',
+          border: '1px solid var(--gold-accent)',
+          borderRadius: 10,
+          padding: '6px 12px',
+          minHeight: 34,
+          display: 'inline-flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          whiteSpace: 'nowrap',
+        }}
+      >
+        استكشف المزيد
+      </a>
+    </div>
+  );
+}
+
 export default function HomePage({
   state,
   allArticles = [],
@@ -108,7 +140,10 @@ export default function HomePage({
             <h2>الاختبارات الأكثر شعبية</h2>
             <p>اختبر معرفتك مع شرح فوري لكل إجابة</p>
           </div>
-          <button type="button" className="link-btn" onClick={() => navigate('/quizzes')}>عرض الكل ←</button>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="link-btn" onClick={() => navigate('/quizzes')}>عرض الكل ←</button>
+            <DirectLinkAdButton />
+          </div>
         </div>
         <div className="grid-auto">
           {popularQuizzes.map((quiz) => {
@@ -159,7 +194,10 @@ export default function HomePage({
             <h2>الألعاب الذهنية الثماني</h2>
             <p>ألعاب ذكاء وذاكرة وكلمات وألغاز تفاعلية بالكامل</p>
           </div>
-          <button type="button" className="link-btn" onClick={() => navigate('/games')}>جميع الألعاب ←</button>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="link-btn" onClick={() => navigate('/games')}>جميع الألعاب ←</button>
+            <DirectLinkAdButton />
+          </div>
         </div>
         <NetworkError message={gamesError} onRetry={onRetryGames} />
         {gamesLoading && allGames.length === 0 ? (
@@ -199,7 +237,10 @@ export default function HomePage({
             <h2>أحدث المقالات</h2>
             <p>7 تصنيفات عربية مكتملة بمجموع {allArticles.length} مقالاً</p>
           </div>
-          <button type="button" className="link-btn" onClick={() => navigate('/articles')}>المقالات ←</button>
+          <div style={{ display: 'flex', alignItems: 'flex-end', gap: 10, flexWrap: 'wrap' }}>
+            <button type="button" className="link-btn" onClick={() => navigate('/articles')}>المقالات ←</button>
+            <DirectLinkAdButton />
+          </div>
         </div>
         <NetworkError message={articlesError} onRetry={onRetryArticles} />
         {articlesLoading && allArticles.length === 0 ? (
