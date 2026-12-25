@@ -18,9 +18,7 @@ export default defineConfig({
       output: {
         manualChunks: {
           vendor: ['react', 'react-dom'],
-          articles: ['./src/data/articles.json'],
           quizzes: ['./src/data/quizzes.json'],
-          games: ['./src/data/games.json'],
         },
       },
     },

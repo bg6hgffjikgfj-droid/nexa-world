@@ -11,12 +11,12 @@ import {
   seedEmbeddedData,
   updateArticle,
 } from '../utils/api';
-import { articlesData } from '../utils/dataHelpers';
+import { ARTICLE_CATEGORIES } from '../utils/articleCategories';
 
 const EMPTY_FORM = {
   id: null,
   title: '',
-  categoryId: articlesData.categories[0]?.id || 'science',
+  categoryId: ARTICLE_CATEGORIES[0]?.id || 'cat_art_science',
   summary: '',
   body: '',
   status: 'published',
@@ -117,7 +117,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     setForm({
       id: article.id,
       title: article.title || '',
-      categoryId: article.categoryId || articlesData.categories[0]?.id || 'science',
+      categoryId: article.categoryId || ARTICLE_CATEGORIES[0]?.id || 'cat_art_science',
       summary: article.summary || '',
       body: article.body || '',
       status: article.status === 'published' ? 'published' : 'draft',
@@ -513,7 +513,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
               value={form.categoryId}
               onChange={(e) => setForm((p) => ({ ...p, categoryId: e.target.value }))}
             >
-              {articlesData.categories.map((cat) => (
+              {ARTICLE_CATEGORIES.map((cat) => (
                 <option key={cat.id} value={cat.id}>{cat.title}</option>
               ))}
             </select>

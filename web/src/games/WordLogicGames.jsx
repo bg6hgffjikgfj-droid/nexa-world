@@ -1,11 +1,18 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { gamesData } from '../utils/dataHelpers';
 import {
   computeNextSeenIds,
   normalizeArabic,
   pickNonRepeatingItems,
   scrambleWordLetters,
 } from '../utils/nonRepeating';
+
+function EmptyItemsCard() {
+  return (
+    <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+      لا توجد عناصر متاحة لهذه اللعبة حالياً. تحقق من الاتصال أو أضف عناصر من لوحة التحكم.
+    </div>
+  );
+}
 
 function mergeById(bundled, extra = []) {
   const seen = new Set();
@@ -33,7 +40,7 @@ function NonRepeatPill({ round }) {
 }
 
 export function WordScrambleGame({ difficulty, extraItems = [], seenIds = [], onItemsSeen, onFinish }) {
-  const merged = useMemo(() => mergeById(gamesData.wordScrambles, extraItems), [extraItems]);
+  const merged = useMemo(() => mergeById([], extraItems), [extraItems]);
   const pool = useMemo(() => pickDifficultyPool(merged, difficulty, 5), [merged, difficulty]);
   const round = useMemo(() => pickNonRepeatingItems(pool, seenIds, 6), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = round.selected;
@@ -46,7 +53,7 @@ export function WordScrambleGame({ difficulty, extraItems = [], seenIds = [], on
 
   const current = items[idx];
   const letters = useMemo(() => (current ? scrambleWordLetters(current.word) : []), [current]);
-  if (!current) return null;
+  if (!current) return <EmptyItemsCard />;
   const guess = picked.map((i) => letters[i]).join('');
 
   const pick = (letterIdx) => {
@@ -121,7 +128,7 @@ export function WordScrambleGame({ difficulty, extraItems = [], seenIds = [], on
 }
 
 export function RiddlesGame({ difficulty, extraItems = [], seenIds = [], onItemsSeen, onFinish }) {
-  const merged = useMemo(() => mergeById(gamesData.riddles, extraItems), [extraItems]);
+  const merged = useMemo(() => mergeById([], extraItems), [extraItems]);
   const pool = useMemo(() => pickDifficultyPool(merged, difficulty, 4), [merged, difficulty]);
   const round = useMemo(() => pickNonRepeatingItems(pool, seenIds, 6), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = round.selected;
@@ -134,7 +141,7 @@ export function RiddlesGame({ difficulty, extraItems = [], seenIds = [], onItems
   const [status, setStatus] = useState('');
 
   const current = items[idx];
-  if (!current) return null;
+  if (!current) return <EmptyItemsCard />;
 
   const check = () => {
     if (revealed) return;
@@ -208,7 +215,7 @@ export function RiddlesGame({ difficulty, extraItems = [], seenIds = [], onItems
 }
 
 export function OddOneOutGame({ difficulty, extraItems = [], seenIds = [], onItemsSeen, onFinish }) {
-  const merged = useMemo(() => mergeById(gamesData.oddOneOut, extraItems), [extraItems]);
+  const merged = useMemo(() => mergeById([], extraItems), [extraItems]);
   const pool = useMemo(() => pickDifficultyPool(merged, difficulty, 4), [merged, difficulty]);
   const round = useMemo(() => pickNonRepeatingItems(pool, seenIds, 6), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = round.selected;
@@ -218,7 +225,7 @@ export function OddOneOutGame({ difficulty, extraItems = [], seenIds = [], onIte
   const [score, setScore] = useState(0);
 
   const current = items[idx];
-  if (!current) return null;
+  if (!current) return <EmptyItemsCard />;
 
   const pick = (i) => {
     if (selected !== null) return;
@@ -277,7 +284,7 @@ export function OddOneOutGame({ difficulty, extraItems = [], seenIds = [], onIte
 
 export function QuickWitGame({ difficulty, extraItems = [], seenIds = [], onItemsSeen, onFinish }) {
   const perQ = difficulty === 'EASY' ? 14 : difficulty === 'MEDIUM' ? 10 : 8;
-  const merged = useMemo(() => mergeById(gamesData.quickWit, extraItems), [extraItems]);
+  const merged = useMemo(() => mergeById([], extraItems), [extraItems]);
   const pool = useMemo(() => pickDifficultyPool(merged, difficulty, 4), [merged, difficulty]);
   const round = useMemo(() => pickNonRepeatingItems(pool, seenIds, 6), [pool]); // eslint-disable-line react-hooks/exhaustive-deps
   const items = round.selected;
@@ -299,7 +306,7 @@ export function QuickWitGame({ difficulty, extraItems = [], seenIds = [], onItem
     return () => clearTimeout(id);
   }, [timeLeft, selected, current]);
 
-  if (!current) return null;
+  if (!current) return <EmptyItemsCard />;
 
   const pick = (i) => {
     if (selected !== null) return;

@@ -26,6 +26,17 @@ export const BUILTIN_MANAGEABLE_GAMES = {
   MEMORY_MATCH: { itemType: 'memory_match', title: 'مطابقة الذاكرة' },
 };
 
+export const BUILTIN_GAME_TYPE_BY_ID = {
+  game_color_focus: 'COLOR_FOCUS',
+  game_mental_math: 'MENTAL_MATH',
+  game_odd_one_out: 'ODD_ONE_OUT',
+  game_sequence_memory: 'SEQUENCE_MEMORY',
+  game_word_scramble: 'WORD_SCRAMBLE',
+  game_memory: 'MEMORY_MATCH',
+  game_riddles: 'RIDDLES',
+  game_quick_wit: 'QUICK_WIT',
+};
+
 const HEX_COLOR_RE = /^#[0-9a-fA-F]{6}$/;
 
 function cleanText(val, maxLen = 500) {
@@ -168,9 +179,10 @@ export function validateGameItemPayload(itemType, rawPayload) {
 
 export function mapDbGameRow(row) {
   if (!row) return null;
+  const builtinType = BUILTIN_GAME_TYPE_BY_ID[row.id] || null;
   return {
     id: row.id,
-    type: row.id,
+    type: builtinType || row.id,
     title: row.title,
     category: row.category,
     description: row.description,
@@ -180,7 +192,7 @@ export function mapDbGameRow(row) {
     template: row.template,
     status: row.status,
     roundSize: Number(row.round_size) || 6,
-    isCustom: true,
+    isCustom: !builtinType,
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };

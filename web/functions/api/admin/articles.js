@@ -15,7 +15,7 @@ export async function onRequestGet({ request, env }) {
       `SELECT id, title, category_id, category_title, summary, image_url, image_key,
               read_minutes, status, publish_date, created_at, updated_at
        FROM articles
-       ORDER BY created_at DESC
+       ORDER BY created_at DESC, id ASC
        LIMIT ? OFFSET ?`
     )
       .bind(limit, offset)

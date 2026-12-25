@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IconBack, IconShare } from '../components/Icons';
 import { NetworkError, PageLoader } from '../components/NetworkState';
 import { fetchArticleById } from '../utils/api';
-import { articlesData, getArticleById, getArticleCoverImage, getQuizById, getRelatedArticles } from '../utils/dataHelpers';
+import { getArticleById, getArticleCoverImage, getQuizById, getRelatedArticles } from '../utils/dataHelpers';
 
 function needsFullBodyFetch(art) {
   if (!art) return false;
@@ -14,7 +14,7 @@ function needsFullBodyFetch(art) {
   return !hasContent;
 }
 
-export default function ArticleReaderPage({ articleId, allArticles = articlesData.articles, navigate, goBack }) {
+export default function ArticleReaderPage({ articleId, allArticles = [], navigate, goBack }) {
   const localMatch = useMemo(() => getArticleById(articleId, allArticles), [articleId, allArticles]);
   const [remoteArticle, setRemoteArticle] = useState(null);
   const [loading, setLoading] = useState(false);

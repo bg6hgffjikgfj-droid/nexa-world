@@ -15,6 +15,17 @@ export async function onRequestGet({ request, env }) {
   }
 
   const { limit, offset } = parsePagination(request.url, 20, 20);
+  const url = new URL(request.url);
+  const rawItemsLimitParam = url.searchParams.get('items_limit');
+  const rawItemsOffsetParam = url.searchParams.get('items_offset');
+  const rawItemsLimit = rawItemsLimitParam !== null && rawItemsLimitParam !== '' ? Number(rawItemsLimitParam) : NaN;
+  const rawItemsOffset = rawItemsOffsetParam !== null && rawItemsOffsetParam !== '' ? Number(rawItemsOffsetParam) : NaN;
+  const itemsLimit = Number.isFinite(rawItemsLimit) && rawItemsLimit > 0
+    ? Math.min(200, Math.floor(rawItemsLimit))
+    : 100;
+  const itemsOffset = Number.isFinite(rawItemsOffset) && rawItemsOffset >= 0
+    ? Math.floor(rawItemsOffset)
+    : 0;
 
   try {
     let gamesRes;
@@ -22,7 +33,7 @@ export async function onRequestGet({ request, env }) {
       gamesRes = await env.DB.prepare(
         `SELECT id, title, category, description, skill_tag, accent_color, image_url, template, status, round_size, created_at, updated_at
          FROM games
-         ORDER BY created_at DESC
+         ORDER BY created_at DESC, id ASC
          LIMIT ? OFFSET ?`
       )
         .bind(limit, offset)
@@ -32,7 +43,7 @@ export async function onRequestGet({ request, env }) {
       gamesRes = await env.DB.prepare(
         `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size, created_at, updated_at
          FROM games
-         ORDER BY created_at DESC
+         ORDER BY created_at DESC, id ASC
          LIMIT ? OFFSET ?`
       )
         .bind(limit, offset)
@@ -42,10 +53,10 @@ export async function onRequestGet({ request, env }) {
     const itemsRes = await env.DB.prepare(
       `SELECT id, game_id, item_type, difficulty, payload, status, created_at, updated_at
        FROM game_items
-       ORDER BY created_at DESC
+       ORDER BY created_at DESC, id ASC
        LIMIT ? OFFSET ?`
     )
-      .bind(limit, offset)
+      .bind(itemsLimit, itemsOffset)
       .all();
 
     const games = (gamesRes.results || []).map(mapDbGameRow);

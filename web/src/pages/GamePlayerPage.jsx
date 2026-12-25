@@ -1,7 +1,8 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import RewardBanner from '../components/RewardBanner';
 import { IconBack } from '../components/Icons';
-import { gamesData, getGameBestLabel } from '../utils/dataHelpers';
+import { NetworkError, PageLoader } from '../components/NetworkState';
+import { getGameBestLabel } from '../utils/dataHelpers';
 import { triggerSectionDirectLink } from '../utils/directLink';
 import { ColorFocusGame, MemoryMatchGame, MentalMathGame, SequenceMemoryGame } from '../games/BrainGames';
 import { OddOneOutGame, QuickWitGame, RiddlesGame, WordScrambleGame } from '../games/WordLogicGames';
@@ -20,20 +21,47 @@ const DIFFICULTIES = [
   { id: 'HARD', label: 'صعب' },
 ];
 
+const ITEM_BASED_BUILTIN_TYPES = new Set([
+  'ODD_ONE_OUT',
+  'WORD_SCRAMBLE',
+  'RIDDLES',
+  'QUICK_WIT',
+  'MEMORY_MATCH',
+]);
+
 export default function GamePlayerPage({
   gameType,
-  allGames = gamesData.gameItems,
+  allGames = [],
   gameItemsByGame = {},
+  gamesLoading = false,
+  gamesError = '',
+  onRetryGames,
+  gameItemsLoadingByKey = {},
+  gameItemsErrorByKey = {},
+  onEnsureGameItems,
   state,
   onGameCompleted,
   onMarkGameItemsSeen,
   navigate,
   goBack,
 }) {
-  const source = Array.isArray(allGames) && allGames.length > 0 ? allGames : gamesData.gameItems;
+  const source = Array.isArray(allGames) ? allGames : [];
   const game = useMemo(() => source.find((g) => g.type === gameType || g.id === gameType), [source, gameType]);
-  const extraItems = useMemo(() => gameItemsByGame[gameType] || (game ? gameItemsByGame[game.id] : null) || [], [gameItemsByGame, gameType, game]);
+  const itemKey = game ? (game.isCustom ? game.id : game.type) : gameType;
+  const needsItems = Boolean(game && (game.isCustom || ITEM_BASED_BUILTIN_TYPES.has(game.type)));
+  const extraItems = useMemo(
+    () => gameItemsByGame[itemKey] || gameItemsByGame[gameType] || (game ? gameItemsByGame[game.id] : null) || [],
+    [gameItemsByGame, itemKey, gameType, game]
+  );
+  const itemsLoading = Boolean(needsItems && gameItemsLoadingByKey[itemKey]);
+  const itemsError = needsItems ? (gameItemsErrorByKey[itemKey] || '') : '';
   const seenIds = (state.seenGameItems && state.seenGameItems[gameType]) || [];
+
+  useEffect(() => {
+    if (needsItems && typeof onEnsureGameItems === 'function') {
+      onEnsureGameItems(itemKey);
+    }
+  }, [needsItems, itemKey, onEnsureGameItems]);
 
   const [difficulty, setDifficulty] = useState('EASY');
   const [phase, setPhase] = useState('intro');
@@ -57,6 +85,29 @@ export default function GamePlayerPage({
     },
     [gameType, onMarkGameItemsSeen]
   );
+
+  if (!game && gamesLoading) {
+    return (
+      <div className="stack">
+        <div className="sub-bar">
+          <button type="button" className="icon-btn" onClick={goBack} aria-label="رجوع"><IconBack /></button>
+        </div>
+        <PageLoader label="جارٍ تحميل اللعبة..." />
+      </div>
+    );
+  }
+
+  if (!game && gamesError) {
+    return (
+      <div className="stack">
+        <div className="sub-bar">
+          <button type="button" className="icon-btn" onClick={goBack} aria-label="رجوع"><IconBack /></button>
+        </div>
+        <NetworkError message={gamesError} onRetry={onRetryGames} />
+        <button type="button" className="btn btn-outline" onClick={() => navigate('/games')}>العودة للألعاب</button>
+      </div>
+    );
+  }
 
   if (!game) {
     return (
@@ -121,7 +172,15 @@ export default function GamePlayerPage({
               ))}
             </div>
           </div>
-          <button type="button" className="btn btn-gold btn-block" onClick={start}>ابدأ اللعب</button>
+          <NetworkError
+            message={itemsError}
+            onRetry={() => onEnsureGameItems?.(itemKey, true)}
+          />
+          {itemsLoading && extraItems.length === 0 ? (
+            <PageLoader label="جارٍ تحميل أسئلة وعناصر اللعبة..." />
+          ) : (
+            <button type="button" className="btn btn-gold btn-block" onClick={start}>ابدأ اللعب</button>
+          )}
         </div>
       )}
 

@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import AdminGameItemsView from './AdminGameItemsView';
-import { gamesData } from '../../utils/dataHelpers';
 import {
   createCustomGame,
   deleteCustomGame,
@@ -45,7 +44,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
     setLoading(true);
     try {
       const data = await fetchAdminGamesData(token);
-      setCustomGames(data.games);
+      setCustomGames((data.games || []).filter((g) => g.isCustom));
       setItemsByGame(data.itemsByGame);
     } catch (err) {
       if (!onUnauthorized(err)) onToast('error', err.message);
@@ -369,7 +368,6 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
       <div className="stack-sm">
         <h2 style={{ margin: 0, fontSize: '1.08rem' }}>توسيع محتوى الألعاب الحالية</h2>
         {BUILTIN_MANAGEABLE_GAMES.map((g) => {
-          const bundledCount = g.bundledKey ? (gamesData[g.bundledKey] || []).length : (g.bundledCount || 0);
           const remoteCount = (itemsByGame[g.id] || []).length;
           return (
             <div key={g.id} className="card" style={{ borderRight: `4px solid ${g.accentColor}`, padding: 12 }}>
@@ -377,7 +375,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
                 <div>
                   <div style={{ fontWeight: 800 }}>{g.title}</div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {g.itemLabel} • مدمج: {bundledCount} • مضاف D1: {remoteCount} • الإجمالي: {bundledCount + remoteCount}
+                    {g.itemLabel} • في D1: {remoteCount}
                   </div>
                 </div>
                 <button
@@ -388,7 +386,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
                       id: g.id,
                       title: g.title,
                       itemType: g.itemType,
-                      bundledCount,
+                      bundledCount: 0,
                       isCustom: false,
                     });
                     setView('items');

@@ -1,10 +1,9 @@
 import React from 'react';
 import AdSlot from '../components/AdSlot';
 import Footer from '../components/Footer';
+import { NetworkError, PageLoader } from '../components/NetworkState';
 import {
   allQuizzes,
-  articlesData,
-  gamesData,
   getArticleCoverImage,
   getGameBestLabel,
   quizzesData,
@@ -12,7 +11,19 @@ import {
 } from '../utils/dataHelpers';
 import { computeLevelInfo, effectiveStreak, todayIsoDate } from '../utils/progress';
 
-export default function HomePage({ state, allArticles = articlesData.articles, navigate, onSectionClick }) {
+export default function HomePage({
+  state,
+  allArticles = [],
+  allGames = [],
+  articlesLoading = false,
+  articlesError = '',
+  onRetryArticles,
+  gamesLoading = false,
+  gamesError = '',
+  onRetryGames,
+  navigate,
+  onSectionClick,
+}) {
   const levelInfo = computeLevelInfo(state.totalXp);
   const streak = effectiveStreak(state.currentStreak, state.lastActivityDate);
   const dailyDone = state.lastDailyDate === todayIsoDate();
@@ -150,26 +161,35 @@ export default function HomePage({ state, allArticles = articlesData.articles, n
           </div>
           <button type="button" className="link-btn" onClick={() => navigate('/games')}>جميع الألعاب ←</button>
         </div>
-        <div className="grid-auto">
-          {gamesData.gameItems.map((game) => {
-            const bestLabel = getGameBestLabel(game.type, state);
-            return (
-              <button
-                key={game.id}
-                type="button"
-                className="card card-interactive"
-                onClick={() => navigate(`/game/${game.type}`)}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
-                  <span className="pill">{game.skillTag}</span>
-                  {bestLabel && <span className="pill pill-gold">{bestLabel}</span>}
-                </div>
-                <div style={{ fontWeight: 800, fontSize: '1rem' }}>{game.title}</div>
-                <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>{game.description}</p>
-              </button>
-            );
-          })}
-        </div>
+        <NetworkError message={gamesError} onRetry={onRetryGames} />
+        {gamesLoading && allGames.length === 0 ? (
+          <PageLoader label="جارٍ تحميل الألعاب..." />
+        ) : allGames.length === 0 && !gamesError ? (
+          <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+            لا توجد ألعاب متاحة حالياً.
+          </div>
+        ) : (
+          <div className="grid-auto">
+            {allGames.map((game) => {
+              const bestLabel = getGameBestLabel(game.type, state);
+              return (
+                <button
+                  key={game.id}
+                  type="button"
+                  className="card card-interactive"
+                  onClick={() => navigate(`/game/${game.type}`)}
+                >
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: 8, marginBottom: 6 }}>
+                    <span className="pill">{game.skillTag}</span>
+                    {bestLabel && <span className="pill pill-gold">{bestLabel}</span>}
+                  </div>
+                  <div style={{ fontWeight: 800, fontSize: '1rem' }}>{game.title}</div>
+                  <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>{game.description}</p>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* 7. Latest Articles */}
@@ -181,31 +201,40 @@ export default function HomePage({ state, allArticles = articlesData.articles, n
           </div>
           <button type="button" className="link-btn" onClick={() => navigate('/articles')}>المقالات ←</button>
         </div>
-        <div className="grid-auto grid-auto-3">
-          {latestArticles.map((article) => {
-            const cover = getArticleCoverImage(article.imageKey, article.imageUrl);
-            return (
-              <button
-                key={article.id}
-                type="button"
-                className="card card-interactive"
-                onClick={() => navigate(`/article/${article.id}`)}
-                style={{ padding: 0, overflow: 'hidden' }}
-              >
-                {cover ? (
-                  <img src={cover} alt={article.title} width="320" height="140" loading="lazy" decoding="async" style={{ width: '100%', height: 140, objectFit: 'cover' }} />
-                ) : (
-                  <div style={{ height: 90, background: 'linear-gradient(135deg, #0B1B3B, #0284C7)' }} />
-                )}
-                <div style={{ padding: 14 }}>
-                  <span className="pill" style={{ marginBottom: 6 }}>{article.category}</span>
-                  <div style={{ fontWeight: 800, fontSize: '0.96rem', marginBottom: 4 }}>{article.title}</div>
-                  <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{article.readMinutes} دقائق قراءة</div>
-                </div>
-              </button>
-            );
-          })}
-        </div>
+        <NetworkError message={articlesError} onRetry={onRetryArticles} />
+        {articlesLoading && allArticles.length === 0 ? (
+          <PageLoader label="جارٍ تحميل المقالات..." />
+        ) : latestArticles.length === 0 && !articlesError ? (
+          <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+            لا توجد مقالات متاحة حالياً.
+          </div>
+        ) : (
+          <div className="grid-auto grid-auto-3">
+            {latestArticles.map((article) => {
+              const cover = getArticleCoverImage(article.imageKey, article.imageUrl);
+              return (
+                <button
+                  key={article.id}
+                  type="button"
+                  className="card card-interactive"
+                  onClick={() => navigate(`/article/${article.id}`)}
+                  style={{ padding: 0, overflow: 'hidden' }}
+                >
+                  {cover ? (
+                    <img src={cover} alt={article.title} width="320" height="140" loading="lazy" decoding="async" style={{ width: '100%', height: 140, objectFit: 'cover' }} />
+                  ) : (
+                    <div style={{ height: 90, background: 'linear-gradient(135deg, #0B1B3B, #0284C7)' }} />
+                  )}
+                  <div style={{ padding: 14 }}>
+                    <span className="pill" style={{ marginBottom: 6 }}>{article.category}</span>
+                    <div style={{ fontWeight: 800, fontSize: '0.96rem', marginBottom: 4 }}>{article.title}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{article.readMinutes} دقائق قراءة</div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </section>
 
       {/* 8. Why Nexa World & Real Content Stats */}
@@ -222,7 +251,7 @@ export default function HomePage({ state, allArticles = articlesData.articles, n
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>سؤالاً تفاعلياً</div>
           </div>
           <div className="card" style={{ textAlign: 'center', boxShadow: 'none', background: 'var(--surface-variant)' }}>
-            <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--cyan)' }}>{gamesData.gameItems.length}</div>
+            <div style={{ fontSize: '1.5rem', fontWeight: 800, color: 'var(--cyan)' }}>{allGames.length}</div>
             <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>ألعاب ذهنية</div>
           </div>
           <div className="card" style={{ textAlign: 'center', boxShadow: 'none', background: 'var(--surface-variant)' }}>

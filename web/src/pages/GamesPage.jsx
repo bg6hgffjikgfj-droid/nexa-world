@@ -1,7 +1,7 @@
 import React from 'react';
 import Footer from '../components/Footer';
 import { NetworkError, PageLoader } from '../components/NetworkState';
-import { gamesData, getGameBestLabel } from '../utils/dataHelpers';
+import { getGameBestLabel } from '../utils/dataHelpers';
 import { TEMPLATE_BY_ID } from '../utils/gameTemplates';
 import { triggerSectionDirectLink } from '../utils/directLink';
 
@@ -9,7 +9,7 @@ const FILTERS = ['الكل', 'ألعاب الذكاء والتركيز', 'ألع
 
 export default function GamesPage({
   state,
-  allGames = gamesData.gameItems,
+  allGames = [],
   gameItemsByGame = {},
   filter,
   onFilterChange,
@@ -18,7 +18,7 @@ export default function GamesPage({
   onRetry,
   navigate,
 }) {
-  const source = Array.isArray(allGames) && allGames.length > 0 ? allGames : gamesData.gameItems;
+  const source = Array.isArray(allGames) ? allGames : [];
   const items = filter === 'الكل' ? source : source.filter((g) => g.category === filter);
 
   return (
@@ -40,11 +40,17 @@ export default function GamesPage({
         ))}
       </div>
 
-      {loading && source.length <= gamesData.gameItems.length && (
-        <PageLoader label="جارٍ تحديث الألعاب المضافة..." />
-      )}
-
-      <div className="grid-auto">
+      {loading && source.length === 0 ? (
+        <PageLoader label="جارٍ تحميل الألعاب..." />
+      ) : items.length === 0 ? (
+        <div className="card" style={{ textAlign: 'center' }}>
+          <h3>{error ? 'تعذر تحميل الألعاب' : 'لا توجد ألعاب متاحة حالياً'}</h3>
+          <p style={{ color: 'var(--text-muted)' }}>
+            {error ? 'اضغط على إعادة المحاولة أعلاه لتحميل الألعاب من الخادم.' : 'جرّب تصنيفاً مختلفاً أو أعد المحاولة لاحقاً.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid-auto">
         {items.map((game) => {
           const bestLabel = getGameBestLabel(game.type, state);
           const extraCount = (gameItemsByGame[game.id] || gameItemsByGame[game.type] || []).length;
@@ -81,7 +87,8 @@ export default function GamesPage({
             </button>
           );
         })}
-      </div>
+        </div>
+      )}
 
       <Footer navigate={navigate} />
     </div>

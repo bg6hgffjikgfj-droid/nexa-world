@@ -1,13 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import Footer from '../components/Footer';
-import { NetworkError } from '../components/NetworkState';
-import { articlesData, getArticleCoverImage } from '../utils/dataHelpers';
+import { NetworkError, PageLoader } from '../components/NetworkState';
+import { ARTICLE_CATEGORIES, getArticleCoverImage } from '../utils/dataHelpers';
 import { triggerSectionDirectLink } from '../utils/directLink';
 
 const CLIENT_PAGE_SIZE = 12;
 
 export default function ArticlesPage({
-  allArticles = articlesData.articles,
+  allArticles = [],
+  loading = false,
   remoteError = '',
   remoteHasMore = false,
   loadingMore = false,
@@ -25,7 +26,7 @@ export default function ArticlesPage({
       const catOk =
         selectedCat === 'all' ||
         a.categoryId === selectedCat ||
-        articlesData.categories.find((c) => c.id === selectedCat)?.title === a.category;
+        ARTICLE_CATEGORIES.find((c) => c.id === selectedCat)?.title === a.category;
       if (!catOk) return false;
       if (!q) return true;
       return (
@@ -86,7 +87,7 @@ export default function ArticlesPage({
         >
           الكل ({allArticles.length})
         </button>
-        {articlesData.categories.map((cat) => (
+        {ARTICLE_CATEGORIES.map((cat) => (
           <button
             key={cat.id}
             type="button"
@@ -101,10 +102,14 @@ export default function ArticlesPage({
         ))}
       </div>
 
-      {displayed.length === 0 ? (
+      {loading && allArticles.length === 0 ? (
+        <PageLoader label="جارٍ تحميل المقالات..." />
+      ) : displayed.length === 0 ? (
         <div className="card" style={{ textAlign: 'center' }}>
-          <h3>لا توجد مقالات مطابقة</h3>
-          <p style={{ color: 'var(--text-muted)' }}>جرّب كلمة بحث أخرى أو اختر تصنيفاً مختلفاً.</p>
+          <h3>{remoteError ? 'تعذر تحميل المقالات' : 'لا توجد مقالات مطابقة'}</h3>
+          <p style={{ color: 'var(--text-muted)' }}>
+            {remoteError ? 'اضغط على إعادة المحاولة أعلاه لتحميل المقالات من الخادم.' : 'جرّب كلمة بحث أخرى أو اختر تصنيفاً مختلفاً.'}
+          </p>
         </div>
       ) : (
         <>

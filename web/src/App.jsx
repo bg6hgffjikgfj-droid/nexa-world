@@ -15,9 +15,8 @@ import {
 import { PageLoader } from './components/NetworkState';
 import HomePage from './pages/HomePage';
 import { fetchPublishedArticles } from './utils/api';
-import { fetchPublicGamesData } from './utils/gamesApi';
+import { fetchPublicGameItems, fetchPublicGamesData } from './utils/gamesApi';
 import { fetchPublicApps } from './utils/appsApi';
-import { gamesData, mergeArticles } from './utils/dataHelpers';
 import { applyGameCompletion, applyQuizCompletion, applySeenGameItems, loadState, resetState, saveState } from './utils/storage';
 
 // Route-level code splitting so Home never downloads games, quizzes, apps, or admin bundles
@@ -73,14 +72,18 @@ export default function App() {
   const [articlesOffset, setArticlesOffset] = useState(0);
   const [articlesHasMore, setArticlesHasMore] = useState(false);
   const [articlesError, setArticlesError] = useState('');
+  const [articlesLoading, setArticlesLoading] = useState(true);
   const [articlesLoadingMore, setArticlesLoadingMore] = useState(false);
 
-  // Remote games state (fetched lazily ONLY when opening /games or /game/* or after admin change)
+  // Remote games state (D1 only — fetched on demand for routes displaying games)
   const [remoteGames, setRemoteGames] = useState([]);
   const [remoteGameItems, setRemoteGameItems] = useState({});
+  const [gameItemsLoadingByKey, setGameItemsLoadingByKey] = useState({});
+  const [gameItemsErrorByKey, setGameItemsErrorByKey] = useState({});
   const [gamesError, setGamesError] = useState('');
   const [gamesLoading, setGamesLoading] = useState(false);
   const gamesLoadedRef = useRef(false);
+  const gameItemsLoadedRef = useRef(new Set());
 
   // Remote apps state (fetched lazily ONLY when opening /apps or after admin change)
   const [remoteApps, setRemoteApps] = useState([]);
@@ -92,6 +95,7 @@ export default function App() {
   const appsLoadedRef = useRef(false);
 
   const refreshRemoteArticles = useCallback(async () => {
+    setArticlesLoading(true);
     setArticlesError('');
     try {
       const list = await fetchPublishedArticles({ limit: ARTICLES_PAGE_SIZE, offset: 0, throwOnError: true });
@@ -100,6 +104,8 @@ export default function App() {
       setArticlesHasMore(list.length === ARTICLES_PAGE_SIZE);
     } catch (err) {
       setArticlesError(err.message);
+    } finally {
+      setArticlesLoading(false);
     }
   }, []);
 
@@ -128,12 +134,30 @@ export default function App() {
     try {
       const data = await fetchPublicGamesData({ limit: GAMES_PAGE_SIZE, offset: 0, throwOnError: true });
       setRemoteGames(data.games);
-      setRemoteGameItems(data.itemsByGame);
+      setRemoteGameItems((prev) => ({ ...prev, ...data.itemsByGame }));
       gamesLoadedRef.current = true;
+      gameItemsLoadedRef.current.clear();
     } catch (err) {
       setGamesError(err.message);
     } finally {
       setGamesLoading(false);
+    }
+  }, []);
+
+  const ensureGameItemsLoaded = useCallback(async (gameKey, force = false) => {
+    const key = String(gameKey || '').trim();
+    if (!key) return;
+    if (!force && gameItemsLoadedRef.current.has(key)) return;
+    setGameItemsLoadingByKey((prev) => ({ ...prev, [key]: true }));
+    setGameItemsErrorByKey((prev) => ({ ...prev, [key]: '' }));
+    try {
+      const items = await fetchPublicGameItems(key, { itemsLimit: 100, throwOnError: true });
+      setRemoteGameItems((prev) => ({ ...prev, [key]: items }));
+      gameItemsLoadedRef.current.add(key);
+    } catch (err) {
+      setGameItemsErrorByKey((prev) => ({ ...prev, [key]: err.message }));
+    } finally {
+      setGameItemsLoadingByKey((prev) => ({ ...prev, [key]: false }));
     }
   }, []);
 
@@ -172,14 +196,17 @@ export default function App() {
     }
   }, [appsHasMore, appsLoadingMore, appsOffset]);
 
-  // Fetch only lightweight paginated articles metadata on initial mount
+  // Fetch lightweight paginated articles metadata on initial mount
   useEffect(() => {
     refreshRemoteArticles();
   }, [refreshRemoteArticles]);
 
-  // Lazy-fetch games/apps strictly when their routes are visited
+  // Fetch D1 games when visiting routes that display games (and lazy-fetch apps on /apps)
   useEffect(() => {
-    if ((path === '/games' || path.startsWith('/game/')) && !gamesLoadedRef.current) {
+    if (
+      (path === '/' || path === '/games' || path.startsWith('/game/') || path === '/challenges' || path === '/search') &&
+      !gamesLoadedRef.current
+    ) {
       refreshRemoteGames();
     }
     if (path === '/apps' && !appsLoadedRef.current) {
@@ -187,8 +214,8 @@ export default function App() {
     }
   }, [path, refreshRemoteGames, refreshRemoteApps]);
 
-  const allArticles = mergeArticles(remoteArticles);
-  const allGames = [...gamesData.gameItems, ...remoteGames];
+  const allArticles = remoteArticles;
+  const allGames = remoteGames;
 
   useEffect(() => {
     saveState(state);
@@ -314,7 +341,21 @@ export default function App() {
       );
     }
     if (path === '/') {
-      return <HomePage state={state} allArticles={allArticles} navigate={navigate} onSectionClick={handleSectionClick} />;
+      return (
+        <HomePage
+          state={state}
+          allArticles={allArticles}
+          allGames={allGames}
+          articlesLoading={articlesLoading}
+          articlesError={articlesError}
+          onRetryArticles={refreshRemoteArticles}
+          gamesLoading={gamesLoading}
+          gamesError={gamesError}
+          onRetryGames={refreshRemoteGames}
+          navigate={navigate}
+          onSectionClick={handleSectionClick}
+        />
+      );
     }
     if (path === '/apps') {
       return (
@@ -360,6 +401,12 @@ export default function App() {
           gameType={type}
           allGames={allGames}
           gameItemsByGame={remoteGameItems}
+          gamesLoading={gamesLoading}
+          gamesError={gamesError}
+          onRetryGames={refreshRemoteGames}
+          gameItemsLoadingByKey={gameItemsLoadingByKey}
+          gameItemsErrorByKey={gameItemsErrorByKey}
+          onEnsureGameItems={ensureGameItemsLoaded}
           state={state}
           onGameCompleted={handleGameCompleted}
           onMarkGameItemsSeen={handleMarkGameItemsSeen}
@@ -369,12 +416,22 @@ export default function App() {
       );
     }
     if (path === '/challenges') {
-      return <ChallengesPage state={state} navigate={navigate} />;
+      return (
+        <ChallengesPage
+          state={state}
+          allGames={allGames}
+          gamesLoading={gamesLoading}
+          gamesError={gamesError}
+          onRetryGames={refreshRemoteGames}
+          navigate={navigate}
+        />
+      );
     }
     if (path === '/articles') {
       return (
         <ArticlesPage
           allArticles={allArticles}
+          loading={articlesLoading}
           remoteError={articlesError}
           remoteHasMore={articlesHasMore}
           loadingMore={articlesLoadingMore}
@@ -395,7 +452,17 @@ export default function App() {
       return <FactsLibraryPage state={state} onToggleBookmark={toggleFactBookmark} goBack={goBack} />;
     }
     if (path === '/search') {
-      return <SearchPage allArticles={allArticles} navigate={navigate} onSectionClick={handleSectionClick} goBack={goBack} />;
+      return (
+        <SearchPage
+          allArticles={allArticles}
+          allGames={allGames}
+          articlesLoading={articlesLoading}
+          gamesLoading={gamesLoading}
+          navigate={navigate}
+          onSectionClick={handleSectionClick}
+          goBack={goBack}
+        />
+      );
     }
     if (path === '/settings') {
       return (
@@ -412,7 +479,21 @@ export default function App() {
     if (INFO_ROUTES.includes(path)) {
       return <InfoPage type={path.slice(1)} goBack={goBack} />;
     }
-    return <HomePage state={state} allArticles={allArticles} navigate={navigate} onSectionClick={handleSectionClick} />;
+    return (
+      <HomePage
+        state={state}
+        allArticles={allArticles}
+        allGames={allGames}
+        articlesLoading={articlesLoading}
+        articlesError={articlesError}
+        onRetryArticles={refreshRemoteArticles}
+        gamesLoading={gamesLoading}
+        gamesError={gamesError}
+        onRetryGames={refreshRemoteGames}
+        navigate={navigate}
+        onSectionClick={handleSectionClick}
+      />
+    );
   };
 
   return (

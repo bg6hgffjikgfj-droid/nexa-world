@@ -1,7 +1,6 @@
 import quizzesData from '../data/quizzes.json';
-import articlesData from '../data/articles.json';
-import gamesData from '../data/games.json';
 import sectionsAndFacts from '../data/sectionsAndFacts.json';
+import { ARTICLE_CATEGORIES } from './articleCategories';
 import { todayIsoDate } from './progress';
 
 export const allQuizzes = [...quizzesData.quickQuizzes, ...quizzesData.standaloneQuizzes];
@@ -37,34 +36,20 @@ export function getDailyChallengeSet() {
   };
 }
 
-export function mergeArticles(remoteArticles = []) {
-  if (!Array.isArray(remoteArticles) || remoteArticles.length === 0) {
-    return articlesData.articles;
-  }
-  const seen = new Set();
-  const merged = [];
-  for (const item of [...remoteArticles, ...articlesData.articles]) {
-    if (item && item.id && !seen.has(item.id)) {
-      seen.add(item.id);
-      merged.push(item);
-    }
-  }
-  return merged;
+export function getArticleById(id, pool = []) {
+  return (Array.isArray(pool) ? pool : []).find((a) => a.id === id) || null;
 }
 
-export function getArticleById(id, pool = articlesData.articles) {
-  return pool.find((a) => a.id === id) || null;
-}
-
-export function getRelatedArticles(article, limit = 3, pool = articlesData.articles) {
-  const same = pool.filter(
+export function getRelatedArticles(article, limit = 3, pool = []) {
+  const list = Array.isArray(pool) ? pool : [];
+  const same = list.filter(
     (a) =>
       a.id !== article.id &&
       ((article.categoryId && a.categoryId === article.categoryId) || a.category === article.category)
   );
   const fallback =
     same.length < limit
-      ? pool.filter((a) => a.id !== article.id && !same.some((s) => s.id === a.id))
+      ? list.filter((a) => a.id !== article.id && !same.some((s) => s.id === a.id))
       : [];
   return [...same, ...fallback].slice(0, limit);
 }
@@ -84,4 +69,4 @@ export function getGameBestLabel(type, state) {
   return best > 0 ? `الأعلى: ${best}` : null;
 }
 
-export { quizzesData, articlesData, gamesData, sectionsAndFacts };
+export { ARTICLE_CATEGORIES, quizzesData, sectionsAndFacts };

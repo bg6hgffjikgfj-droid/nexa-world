@@ -1,9 +1,17 @@
 import React from 'react';
 import Footer from '../components/Footer';
-import { gamesData, quizzesData } from '../utils/dataHelpers';
+import { NetworkError, PageLoader } from '../components/NetworkState';
+import { quizzesData } from '../utils/dataHelpers';
 import { computeLevelInfo, effectiveStreak, todayIsoDate } from '../utils/progress';
 
-export default function ChallengesPage({ state, navigate }) {
+export default function ChallengesPage({
+  state,
+  allGames = [],
+  gamesLoading = false,
+  gamesError = '',
+  onRetryGames,
+  navigate,
+}) {
   const levelInfo = computeLevelInfo(state.totalXp);
   const streak = effectiveStreak(state.currentStreak, state.lastActivityDate);
   const dailyDone = state.lastDailyDate === todayIsoDate();
@@ -43,14 +51,23 @@ export default function ChallengesPage({ state, navigate }) {
 
       <section>
         <div className="section-header"><h2>تحديات الألعاب السريعة</h2></div>
-        <div className="grid-auto">
-          {gamesData.gameItems.slice(0, 4).map((g) => (
-            <button key={g.id} type="button" className="card card-interactive" onClick={() => navigate(`/game/${g.type}`)}>
-              <span className="pill pill-gold">{g.skillTag}</span>
-              <div style={{ fontWeight: 800, marginTop: 6 }}>{g.title}</div>
-            </button>
-          ))}
-        </div>
+        <NetworkError message={gamesError} onRetry={onRetryGames} />
+        {gamesLoading && allGames.length === 0 ? (
+          <PageLoader label="جارٍ تحميل الألعاب..." />
+        ) : allGames.length === 0 && !gamesError ? (
+          <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
+            لا توجد ألعاب متاحة حالياً.
+          </div>
+        ) : (
+          <div className="grid-auto">
+            {allGames.slice(0, 4).map((g) => (
+              <button key={g.id} type="button" className="card card-interactive" onClick={() => navigate(`/game/${g.type}`)}>
+                <span className="pill pill-gold">{g.skillTag}</span>
+                <div style={{ fontWeight: 800, marginTop: 6 }}>{g.title}</div>
+              </button>
+            ))}
+          </div>
+        )}
       </section>
 
       <Footer navigate={navigate} />

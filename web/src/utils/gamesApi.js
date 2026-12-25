@@ -51,6 +51,53 @@ export async function fetchPublicGamesData({ limit = 20, offset = 0, throwOnErro
   }
 }
 
+/**
+ * Fetches all published game_items for a single game (built-in type or custom ID).
+ */
+export async function fetchPublicGameItems(gameId, { itemsLimit = 100, throwOnError = false } = {}) {
+  const collected = [];
+  const seen = new Set();
+  let offset = 0;
+
+  try {
+    while (true) {
+      const qs = new URLSearchParams({
+        game_id: String(gameId),
+        items_limit: String(itemsLimit),
+        items_offset: String(offset),
+        limit: '1',
+        offset: '0',
+      });
+      const res = await fetchWithTimeout(`/api/games?${qs.toString()}`, {
+        headers: { Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        if (throwOnError) {
+          const data = await readJsonSafe(res);
+          throw makeAuthErr(data, res.status, 'تعذر تحميل عناصر اللعبة من الخادم.');
+        }
+        return collected;
+      }
+      const ct = res.headers.get('content-type') || '';
+      if (!ct.includes('application/json')) return collected;
+      const data = await res.json();
+      const batch = Array.isArray(data?.itemsByGame?.[gameId]) ? data.itemsByGame[gameId] : [];
+      for (const item of batch) {
+        if (item && item.id && !seen.has(item.id)) {
+          seen.add(item.id);
+          collected.push(item);
+        }
+      }
+      if (batch.length < itemsLimit) break;
+      offset += batch.length;
+    }
+    return collected;
+  } catch (err) {
+    if (throwOnError) throw err;
+    return collected;
+  }
+}
+
 export async function fetchAdminGamesData(token, { limit = 20, offset = 0 } = {}) {
   const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   const res = await fetchWithTimeout(`/api/admin/games?${qs.toString()}`, {

@@ -1,6 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { IconBack, IconBookmark } from '../components/Icons';
-import { allQuizzes, articlesData, gamesData, sectionsAndFacts } from '../utils/dataHelpers';
+import { allQuizzes, sectionsAndFacts } from '../utils/dataHelpers';
 
 export function FactsLibraryPage({ state, onToggleBookmark, goBack }) {
   const [onlySaved, setOnlySaved] = useState(false);
@@ -57,7 +57,15 @@ export function FactsLibraryPage({ state, onToggleBookmark, goBack }) {
   );
 }
 
-export function SearchPage({ allArticles = articlesData.articles, navigate, onSectionClick, goBack }) {
+export function SearchPage({
+  allArticles = [],
+  allGames = [],
+  articlesLoading = false,
+  gamesLoading = false,
+  navigate,
+  onSectionClick,
+  goBack,
+}) {
   const [query, setQuery] = useState('');
   const q = query.trim().toLowerCase();
 
@@ -68,7 +76,7 @@ export function SearchPage({ allArticles = articlesData.articles, navigate, onSe
     ? allQuizzes.filter((z) => z.title.toLowerCase().includes(q) || z.description.toLowerCase().includes(q))
     : [];
   const matchingGames = q
-    ? gamesData.gameItems.filter((g) => g.title.toLowerCase().includes(q) || g.description.toLowerCase().includes(q))
+    ? allGames.filter((g) => g.title.toLowerCase().includes(q) || g.description.toLowerCase().includes(q))
     : [];
   const matchingArticles = q
     ? allArticles.filter(
@@ -98,7 +106,9 @@ export function SearchPage({ allArticles = articlesData.articles, navigate, onSe
       />
       {!q && (
         <div className="card" style={{ color: 'var(--text-muted)' }}>
-          اكتب كلمة للبحث في جميع الأقسام، الاختبارات، الألعاب، المقالات ({allArticles.length} مقالاً)، والحقائق التعليمية.
+          {articlesLoading || gamesLoading
+            ? 'جارٍ تحديث قائمة المقالات والألعاب للبحث...'
+            : `اكتب كلمة للبحث في جميع الأقسام، الاختبارات، الألعاب (${allGames.length})، المقالات (${allArticles.length} مقالاً)، والحقائق التعليمية.`}
         </div>
       )}
       {q && total === 0 && (

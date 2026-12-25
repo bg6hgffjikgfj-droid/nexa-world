@@ -24,7 +24,7 @@ export async function onRequestGet({ request, env }) {
               read_minutes, status, publish_date, created_at, updated_at
        FROM articles
        WHERE status = 'published'
-       ORDER BY publish_date DESC, created_at DESC
+       ORDER BY publish_date DESC, created_at DESC, id ASC
        LIMIT ? OFFSET ?`
     )
       .bind(limit, offset)
