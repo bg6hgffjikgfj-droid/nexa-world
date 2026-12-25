@@ -32,6 +32,7 @@ CREATE TABLE IF NOT EXISTS games (
   description TEXT NOT NULL,
   skill_tag TEXT NOT NULL DEFAULT 'تحدي ذكي',
   accent_color TEXT NOT NULL DEFAULT '#06B6D4',
+  image_url TEXT DEFAULT '',
   template TEXT NOT NULL CHECK (template IN ('mcq', 'true_false', 'riddle', 'word_scramble', 'memory_match', 'word_hints')),
   status TEXT NOT NULL DEFAULT 'draft' CHECK (status IN ('published', 'draft')),
   round_size INTEGER NOT NULL DEFAULT 6,
@@ -57,3 +58,18 @@ CREATE TABLE IF NOT EXISTS game_items (
 CREATE INDEX IF NOT EXISTS idx_game_items_game_status
   ON game_items (game_id, status, difficulty);
 
+-- Apps directory managed from /admin (URL-based image & download link, no R2)
+CREATE TABLE IF NOT EXISTS apps (
+  id TEXT PRIMARY KEY,
+  name TEXT NOT NULL,
+  description TEXT NOT NULL,
+  category TEXT NOT NULL DEFAULT 'عام',
+  image_url TEXT DEFAULT '',
+  download_url TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'draft')),
+  created_at TEXT NOT NULL DEFAULT (datetime('now')),
+  updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_apps_status
+  ON apps (status, created_at DESC);

@@ -1,5 +1,6 @@
-import { json, errorJson, requireAdmin } from '../../_utils.js';
+import { errorJson, json, parsePagination, requireAdmin } from '../../_utils.js';
 import {
+  isNoSuchColumnError,
   isNoSuchTableError,
   mapDbGameItemRow,
   mapDbGameRow,
@@ -13,19 +14,39 @@ export async function onRequestGet({ request, env }) {
     return errorJson('قاعدة بيانات Cloudflare D1 (المتغير DB) غير مربوطة بعد.', 503);
   }
 
+  const { limit, offset } = parsePagination(request.url, 20, 20);
+
   try {
-    const [gamesRes, itemsRes] = await Promise.all([
-      env.DB.prepare(
+    let gamesRes;
+    try {
+      gamesRes = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, image_url, template, status, round_size, created_at, updated_at
+         FROM games
+         ORDER BY created_at DESC
+         LIMIT ? OFFSET ?`
+      )
+        .bind(limit, offset)
+        .all();
+    } catch (err) {
+      if (!isNoSuchColumnError(err)) throw err;
+      gamesRes = await env.DB.prepare(
         `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size, created_at, updated_at
          FROM games
-         ORDER BY created_at DESC`
-      ).all(),
-      env.DB.prepare(
-        `SELECT id, game_id, item_type, difficulty, payload, status, created_at, updated_at
-         FROM game_items
-         ORDER BY created_at DESC`
-      ).all(),
-    ]);
+         ORDER BY created_at DESC
+         LIMIT ? OFFSET ?`
+      )
+        .bind(limit, offset)
+        .all();
+    }
+
+    const itemsRes = await env.DB.prepare(
+      `SELECT id, game_id, item_type, difficulty, payload, status, created_at, updated_at
+       FROM game_items
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(limit, offset)
+      .all();
 
     const games = (gamesRes.results || []).map(mapDbGameRow);
     const items = (itemsRes.results || []).map(mapDbGameItemRow);
@@ -64,19 +85,37 @@ export async function onRequestPost({ request, env }) {
   const id = `custom_${crypto.randomUUID().replace(/-/g, '').slice(0, 12)}`;
 
   try {
-    await env.DB.prepare(
-      `INSERT INTO games (id, title, category, description, skill_tag, accent_color, template, status, round_size)
-       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
-    )
-      .bind(id, g.title, g.category, g.description, g.skillTag, g.accentColor, g.template, g.status, g.roundSize)
-      .run();
+    let row;
+    try {
+      await env.DB.prepare(
+        `INSERT INTO games (id, title, category, description, skill_tag, accent_color, image_url, template, status, round_size)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(id, g.title, g.category, g.description, g.skillTag, g.accentColor, g.imageUrl, g.template, g.status, g.roundSize)
+        .run();
 
-    const row = await env.DB.prepare(
-      `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size, created_at, updated_at
-       FROM games WHERE id = ?`
-    )
-      .bind(id)
-      .first();
+      row = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, image_url, template, status, round_size, created_at, updated_at
+         FROM games WHERE id = ?`
+      )
+        .bind(id)
+        .first();
+    } catch (err) {
+      if (!isNoSuchColumnError(err)) throw err;
+      await env.DB.prepare(
+        `INSERT INTO games (id, title, category, description, skill_tag, accent_color, template, status, round_size)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`
+      )
+        .bind(id, g.title, g.category, g.description, g.skillTag, g.accentColor, g.template, g.status, g.roundSize)
+        .run();
+
+      row = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size, created_at, updated_at
+         FROM games WHERE id = ?`
+      )
+        .bind(id)
+        .first();
+    }
 
     return json({ game: mapDbGameRow(row) }, 201);
   } catch (err) {

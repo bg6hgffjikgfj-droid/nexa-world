@@ -25,7 +25,7 @@ export default function Footer({ navigate }) {
   return (
     <footer className="site-footer">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 10 }}>
-        <img src="/icons/icon-192.png" alt="شعار Nexa World" width="32" height="32" style={{ borderRadius: 8 }} />
+        <img src="/icons/icon-192.png" alt="شعار Nexa World" width="32" height="32" loading="lazy" decoding="async" style={{ borderRadius: 8 }} />
         <strong style={{ fontSize: '1.1rem' }}>Nexa World</strong>
       </div>
       <p style={{ margin: '8px auto 12px', maxWidth: 520, color: 'rgba(241,245,249,0.82)', fontSize: '0.88rem' }}>

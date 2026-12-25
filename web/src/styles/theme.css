@@ -28,7 +28,7 @@
   --success-container: #D1FAE5;
   --danger-container: #FEE2E2;
   --banner-surface: #EAF2FB;
-  --shadow: 0 8px 24px rgba(7, 19, 43, 0.06);
+  --shadow: none;
   --font-scale: 1;
 }
 
@@ -48,7 +48,7 @@
   --success-container: #064E3B;
   --danger-container: #5C1515;
   --banner-surface: #0E2042;
-  --shadow: 0 10px 28px rgba(0, 0, 0, 0.35);
+  --shadow: none;
 }
 
 *, *::before, *::after {
@@ -65,10 +65,10 @@ body {
   margin: 0;
   background: var(--bg);
   color: var(--text);
-  font-family: "Cairo", "IBM Plex Sans Arabic", system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  font-family: system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
   line-height: 1.65;
   overflow-x: hidden;
-  transition: background-color 0.2s ease, color 0.2s ease;
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 button, input, textarea, select {
@@ -103,7 +103,6 @@ a {
   z-index: 40;
   background: var(--header-bg);
   border-bottom: 1px solid var(--border);
-  backdrop-filter: blur(10px);
 }
 
 .header-inner {
@@ -303,11 +302,11 @@ a {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  transition: transform 0.12s ease, opacity 0.15s ease, background 0.15s ease;
+  transition: opacity 0.15s ease, background-color 0.15s ease;
 }
 
 .btn:active {
-  transform: scale(0.98);
+  opacity: 0.85;
 }
 
 .btn-gold {
@@ -354,11 +353,10 @@ a {
   width: 100%;
   text-align: right;
   cursor: pointer;
-  transition: transform 0.14s ease, border-color 0.14s ease;
+  transition: border-color 0.15s ease;
 }
 
 .card-interactive:hover {
-  transform: translateY(-2px);
   border-color: var(--cyan);
 }
 
@@ -520,7 +518,8 @@ a {
 
 .input:focus {
   border-color: var(--cyan);
-  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.18);
+  outline: 2px solid var(--cyan-container);
+  outline-offset: 0;
 }
 
 /* Sub-screen bar */
@@ -679,13 +678,12 @@ a {
   border-radius: 18px;
   border: 3px solid rgba(255, 255, 255, 0.2);
   opacity: 0.72;
-  transition: transform 0.1s ease, opacity 0.1s ease, box-shadow 0.1s ease;
+  transition: opacity 0.12s ease;
 }
 
 .seq-pad.lit {
   opacity: 1;
-  transform: scale(1.03);
-  box-shadow: 0 0 24px rgba(255, 255, 255, 0.65);
+  border-color: #FFFFFF;
 }
 
 /* Letter tiles for Word Scramble */
@@ -800,7 +798,7 @@ a {
   border-top: 1px solid var(--border);
   padding: 6px 4px calc(6px + env(safe-area-inset-bottom));
   display: grid;
-  grid-template-columns: repeat(5, 1fr);
+  grid-template-columns: repeat(6, 1fr);
   gap: 2px;
 }
 
@@ -815,7 +813,7 @@ a {
   justify-content: center;
   gap: 3px;
   color: var(--text-muted);
-  font-size: 0.7rem;
+  font-size: 0.64rem;
   font-weight: 700;
 }
 
@@ -1000,6 +998,7 @@ a {
 
 .admin-tab-bar {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -1032,4 +1031,15 @@ a {
   background: var(--cyan-container);
 }
 
+/* Lightweight static loading skeleton & network retry state */
+.skeleton-line {
+  height: 14px;
+  border-radius: 8px;
+  background: var(--surface-variant);
+}
 
+.network-error-box {
+  border-color: rgba(220, 38, 38, 0.45);
+  background: var(--danger-container);
+  color: var(--text);
+}

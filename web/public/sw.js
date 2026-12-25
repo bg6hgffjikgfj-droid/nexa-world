@@ -1,4 +1,4 @@
-const CACHE_NAME = 'nexa-world-cache-v2';
+const CACHE_NAME = 'nexa-world-cache-v3';
 const CORE_ASSETS = [
   '/',
   '/index.html',
@@ -6,11 +6,6 @@ const CORE_ASSETS = [
   '/manifest.json',
   '/favicon.png',
   '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/images/hero-banner.jpg',
-  '/images/knowledge-art.jpg',
-  '/images/articles-science.jpg',
-  '/images/articles-ai-tech.jpg',
 ];
 
 self.addEventListener('install', (event) => {

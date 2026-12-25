@@ -47,10 +47,17 @@
       })();
     </script>
 
-    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script src="https://telegram.org/js/telegram-web-app.js" defer></script>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <div style="min-height:100vh;display:flex;align-items:center;justify-content:center;background:#F3F7FC;color:#0B1B3B;font-family:system-ui,-apple-system,Segoe UI,Tahoma,Arial,sans-serif;direction:rtl;padding:24px;text-align:center;">
+        <div>
+          <div style="font-weight:800;font-size:1.15rem;margin-bottom:6px;">Nexa World</div>
+          <div style="font-size:0.9rem;color:#475C7D;">جارٍ تحميل المنصة...</div>
+        </div>
+      </div>
+    </div>
     <script type="module" src="/src/main.jsx"></script>
     <!-- HilltopAds ad code here -->
   </body>

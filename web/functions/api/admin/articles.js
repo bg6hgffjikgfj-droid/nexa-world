@@ -1,4 +1,4 @@
-import { errorJson, json, mapDbRowToArticle, requireAdmin } from '../_utils.js';
+import { errorJson, json, mapDbRowToArticle, parsePagination, requireAdmin } from '../_utils.js';
 
 export async function onRequestGet({ request, env }) {
   const denied = await requireAdmin(request, env);
@@ -8,13 +8,18 @@ export async function onRequestGet({ request, env }) {
     return errorJson('قاعدة بيانات D1 (الربط DB) غير مرتبطة بالمشروع بعد.', 503);
   }
 
+  const { limit, offset } = parsePagination(request.url, 20, 20);
+
   try {
     const { results } = await env.DB.prepare(
-      `SELECT id, title, category_id, category_title, summary, body, image_url, image_key,
+      `SELECT id, title, category_id, category_title, summary, image_url, image_key,
               read_minutes, status, publish_date, created_at, updated_at
        FROM articles
-       ORDER BY created_at DESC`
-    ).all();
+       ORDER BY created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(limit, offset)
+      .all();
 
     return json({ articles: (results || []).map(mapDbRowToArticle) });
   } catch {

@@ -24,6 +24,7 @@ const EMPTY_GAME_FORM = {
   description: '',
   skillTag: 'معرفة سريعة',
   accentColor: '#2563EB',
+  imageUrl: '',
   roundSize: 6,
   status: 'published',
 };
@@ -36,6 +37,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
 
   const [view, setView] = useState('overview'); // 'overview' | 'gameForm' | 'items'
   const [gameForm, setGameForm] = useState(EMPTY_GAME_FORM);
+  const [imagePreviewError, setImagePreviewError] = useState(false);
   const [activeTarget, setActiveTarget] = useState(null);
   const [deleteTarget, setDeleteTarget] = useState(null);
 
@@ -62,11 +64,13 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
   };
 
   const openNewGame = () => {
+    setImagePreviewError(false);
     setGameForm(EMPTY_GAME_FORM);
     setView('gameForm');
   };
 
   const openEditGame = (game) => {
+    setImagePreviewError(false);
     setGameForm({
       id: game.id,
       template: game.template,
@@ -75,6 +79,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
       description: game.description,
       skillTag: game.skillTag,
       accentColor: game.accentColor,
+      imageUrl: game.imageUrl || '',
       roundSize: game.roundSize || 6,
       status: game.status === 'published' ? 'published' : 'draft',
     });
@@ -95,11 +100,12 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
     e.preventDefault();
     setSaving(true);
     try {
+      const payload = { ...gameForm, imageUrl: String(gameForm.imageUrl || '').trim() };
       if (gameForm.id) {
-        await updateCustomGame(token, gameForm.id, gameForm);
+        await updateCustomGame(token, gameForm.id, payload);
         onToast('success', 'تم تحديث إعدادات اللعبة.');
       } else {
-        const created = await createCustomGame(token, gameForm);
+        const created = await createCustomGame(token, payload);
         onToast('success', 'تم إنشاء اللعبة بنجاح — أضف لها الأسئلة أو الكلمات الآن!');
         setActiveTarget({
           id: created.id,
@@ -250,6 +256,60 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
         </div>
 
         <div>
+          <label htmlFor="cg-image-url" className="form-label">رابط صورة اللعبة (اختياري)</label>
+          <div className="btn-row" style={{ marginTop: 6, alignItems: 'center' }}>
+            <input
+              id="cg-image-url"
+              type="text"
+              inputMode="url"
+              className="input"
+              dir="ltr"
+              style={{ flex: 1 }}
+              placeholder="https://example.com/game-cover.jpg"
+              value={gameForm.imageUrl}
+              onChange={(e) => {
+                setImagePreviewError(false);
+                setGameForm((p) => ({ ...p, imageUrl: e.target.value }));
+              }}
+              disabled={saving}
+            />
+            {gameForm.imageUrl.trim() && (
+              <button
+                type="button"
+                className="btn btn-outline"
+                onClick={() => {
+                  setImagePreviewError(false);
+                  setGameForm((p) => ({ ...p, imageUrl: '' }));
+                }}
+                disabled={saving}
+              >
+                إزالة
+              </button>
+            )}
+          </div>
+          <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+            أدخل رابطاً مباشراً للصورة يبدأ بـ https:// أو http:// أو /images/.
+          </div>
+          {gameForm.imageUrl.trim() && !imagePreviewError && (
+            <img
+              src={gameForm.imageUrl.trim()}
+              alt="معاينة صورة اللعبة"
+              width="360"
+              height="200"
+              loading="lazy"
+              decoding="async"
+              className="admin-preview-img"
+              onError={() => setImagePreviewError(true)}
+            />
+          )}
+          {gameForm.imageUrl.trim() && imagePreviewError && (
+            <div className="admin-alert error" style={{ marginTop: 8 }}>
+              تعذر تحميل المعاينة من هذا الرابط — تأكد أنه رابط صورة مباشر وصحيح.
+            </div>
+          )}
+        </div>
+
+        <div>
           <span className="form-label">اللون المميز للبطاقة</span>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
             {GAME_COLORS.map((hex) => (
@@ -355,15 +415,31 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
             const itemCount = (itemsByGame[g.id] || []).length;
             return (
               <div key={g.id} className="card stack-sm" style={{ borderRight: `4px solid ${g.accentColor}`, padding: 12 }}>
-                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-                  <span className={`pill ${g.status === 'published' ? 'pill-success' : 'pill-gold'}`}>
-                    {g.status === 'published' ? 'منشورة' : 'مسودة'}
-                  </span>
-                  <span className="pill">{tpl?.shortLabel || g.template}</span>
-                  <span className="pill pill-muted">{itemCount} عنصر</span>
+                <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
+                  {g.imageUrl && (
+                    <img
+                      src={g.imageUrl}
+                      alt={g.title}
+                      width="78"
+                      height="78"
+                      loading="lazy"
+                      decoding="async"
+                      className="admin-thumb"
+                      onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                    />
+                  )}
+                  <div style={{ flex: 1, minWidth: 0 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
+                      <span className={`pill ${g.status === 'published' ? 'pill-success' : 'pill-gold'}`}>
+                        {g.status === 'published' ? 'منشورة' : 'مسودة'}
+                      </span>
+                      <span className="pill">{tpl?.shortLabel || g.template}</span>
+                      <span className="pill pill-muted">{itemCount} عنصر</span>
+                    </div>
+                    <div style={{ fontWeight: 800, fontSize: '1rem' }}>{g.title}</div>
+                    <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{g.description}</div>
+                  </div>
                 </div>
-                <div style={{ fontWeight: 800, fontSize: '1rem' }}>{g.title}</div>
-                <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>{g.description}</div>
                 <div className="btn-row">
                   <button
                     type="button"

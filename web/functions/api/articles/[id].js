@@ -1,5 +1,6 @@
 import {
   ARTICLE_CATEGORIES,
+  PUBLIC_CACHE_HEADERS,
   errorJson,
   estimateReadMinutes,
   json,
@@ -25,7 +26,11 @@ export async function onRequestGet({ params, request, env }) {
     if (!isAdmin) return errorJson('المقال غير متاح للزوار.', 404);
   }
 
-  return json({ article: mapDbRowToArticle(row) });
+  return json(
+    { article: mapDbRowToArticle(row) },
+    200,
+    row.status === 'published' ? PUBLIC_CACHE_HEADERS : {}
+  );
 }
 
 export async function onRequestPut({ params, request, env }) {
@@ -49,20 +54,20 @@ export async function onRequestPut({ params, request, env }) {
   const summary = String(body?.summary ?? existing.summary).trim();
   const articleBody = String(body?.body ?? existing.body).trim();
   const status = body?.status === 'published' ? 'published' : body?.status === 'draft' ? 'draft' : existing.status;
-  const imageUrl = body?.imageUrl !== undefined ? sanitizeImageUrl(body.imageUrl) : existing.image_url;
-  const imageKey = body?.imageKey !== undefined ? String(body.imageKey || '').trim() : existing.image_key;
+  const rawImageUrl = body?.imageUrl !== undefined ? String(body.imageUrl || '').trim() : '';
+  const imageUrl = body?.imageUrl !== undefined ? sanitizeImageUrl(rawImageUrl) : existing.image_url;
+  const imageKey = body?.imageUrl !== undefined ? '' : (existing.image_key || '');
 
+  if (rawImageUrl && !imageUrl) {
+    return errorJson('رابط الصورة غير صالح. استخدم رابطاً يبدأ بـ https:// أو http:// أو /images/.', 400);
+  }
   if (title.length < 3 || title.length > 200) return errorJson('يجب أن يكون عنوان المقال بين 3 و200 حرف.', 400);
   const category = ARTICLE_CATEGORIES.find((c) => c.id === categoryId);
   if (!category) return errorJson('التصنيف المختار غير صالح.', 400);
   if (summary.length < 10 || summary.length > 500) return errorJson('يجب أن يكون الملخص القصير بين 10 و500 حرف.', 400);
   if (articleBody.length < 20 || articleBody.length > 50000) return errorJson('نص المقال قصير جداً.', 400);
-  if (imageKey && !/^articles\/[a-f0-9-]+\.(jpg|png|webp)$/.test(imageKey)) {
-    return errorJson('معرّف الصورة غير صالح.', 400);
-  }
 
   const readMinutes = estimateReadMinutes(articleBody);
-  const oldKey = existing.image_key;
 
   try {
     await env.DB.prepare(
@@ -73,15 +78,6 @@ export async function onRequestPut({ params, request, env }) {
     )
       .bind(title, category.id, category.title, summary, articleBody, imageUrl, imageKey, readMinutes, status, id)
       .run();
-
-    // Clean up replaced R2 image safely if it changed
-    if (env.IMAGES_BUCKET && oldKey && oldKey !== imageKey && /^articles\/[a-f0-9-]+\.(jpg|png|webp)$/.test(oldKey)) {
-      try {
-        await env.IMAGES_BUCKET.delete(oldKey);
-      } catch {
-        // Ignore non-fatal R2 cleanup errors
-      }
-    }
 
     const updated = await env.DB.prepare(`SELECT * FROM articles WHERE id = ?`).bind(id).first();
     return json({ article: mapDbRowToArticle(updated) });
@@ -96,18 +92,11 @@ export async function onRequestDelete({ params, request, env }) {
   if (!env.DB) return errorJson('قاعدة بيانات D1 غير مرتبطة.', 503);
 
   const id = String(params.id || '').trim();
-  const existing = await env.DB.prepare(`SELECT id, image_key FROM articles WHERE id = ?`).bind(id).first();
+  const existing = await env.DB.prepare(`SELECT id FROM articles WHERE id = ?`).bind(id).first();
   if (!existing) return errorJson('المقال غير موجود.', 404);
 
   try {
     await env.DB.prepare(`DELETE FROM articles WHERE id = ?`).bind(id).run();
-    if (env.IMAGES_BUCKET && existing.image_key && /^articles\/[a-f0-9-]+\.(jpg|png|webp)$/.test(existing.image_key)) {
-      try {
-        await env.IMAGES_BUCKET.delete(existing.image_key);
-      } catch {
-        // Ignore non-fatal R2 cleanup errors
-      }
-    }
     return json({ deleted: true, id });
   } catch {
     return errorJson('تعذر حذف المقال.', 500);

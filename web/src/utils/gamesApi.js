@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from './fetchWithTimeout';
+
 async function readJsonSafe(res) {
   try {
     return await res.json();
@@ -20,13 +22,22 @@ function authHeaders(token, extra = {}) {
 }
 
 /**
- * Public fetch of published custom games & extra content items for built-in/custom games.
- * Gracefully returns empty structure when offline or before D1 is bound/migrated.
+ * Public paginated fetch of published custom games & extra content items.
+ * Supports { limit, offset, throwOnError } for retry UX on weak networks.
  */
-export async function fetchPublicGamesData() {
+export async function fetchPublicGamesData({ limit = 20, offset = 0, throwOnError = false } = {}) {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   try {
-    const res = await fetch('/api/games', { headers: { Accept: 'application/json' } });
-    if (!res.ok) return { games: [], itemsByGame: {} };
+    const res = await fetchWithTimeout(`/api/games?${qs.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      if (throwOnError) {
+        const data = await readJsonSafe(res);
+        throw makeAuthErr(data, res.status, 'تعذر تحميل بيانات الألعاب من الخادم.');
+      }
+      return { games: [], itemsByGame: {} };
+    }
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('application/json')) return { games: [], itemsByGame: {} };
     const data = await res.json();
@@ -34,13 +45,15 @@ export async function fetchPublicGamesData() {
       games: Array.isArray(data?.games) ? data.games : [],
       itemsByGame: data?.itemsByGame && typeof data.itemsByGame === 'object' ? data.itemsByGame : {},
     };
-  } catch {
+  } catch (err) {
+    if (throwOnError) throw err;
     return { games: [], itemsByGame: {} };
   }
 }
 
-export async function fetchAdminGamesData(token) {
-  const res = await fetch('/api/admin/games', {
+export async function fetchAdminGamesData(token, { limit = 20, offset = 0 } = {}) {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await fetchWithTimeout(`/api/admin/games?${qs.toString()}`, {
     headers: authHeaders(token, { Accept: 'application/json' }),
   });
   const data = await readJsonSafe(res);
@@ -54,7 +67,7 @@ export async function fetchAdminGamesData(token) {
 }
 
 export async function createCustomGame(token, payload) {
-  const res = await fetch('/api/admin/games', {
+  const res = await fetchWithTimeout('/api/admin/games', {
     method: 'POST',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -67,7 +80,7 @@ export async function createCustomGame(token, payload) {
 }
 
 export async function updateCustomGame(token, id, payload) {
-  const res = await fetch(`/api/admin/games/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`/api/admin/games/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -80,7 +93,7 @@ export async function updateCustomGame(token, id, payload) {
 }
 
 export async function deleteCustomGame(token, id) {
-  const res = await fetch(`/api/admin/games/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`/api/admin/games/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: authHeaders(token),
   });
@@ -92,7 +105,7 @@ export async function deleteCustomGame(token, id) {
 }
 
 export async function createGameItem(token, payload) {
-  const res = await fetch('/api/admin/game-items', {
+  const res = await fetchWithTimeout('/api/admin/game-items', {
     method: 'POST',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -105,7 +118,7 @@ export async function createGameItem(token, payload) {
 }
 
 export async function updateGameItem(token, id, payload) {
-  const res = await fetch(`/api/admin/game-items/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`/api/admin/game-items/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -118,7 +131,7 @@ export async function updateGameItem(token, id, payload) {
 }
 
 export async function deleteGameItem(token, id) {
-  const res = await fetch(`/api/admin/game-items/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`/api/admin/game-items/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: authHeaders(token),
   });

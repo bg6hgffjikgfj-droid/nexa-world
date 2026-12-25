@@ -20,3 +20,11 @@ export const IconBookmark = ({ filled }) => (
   </svg>
 );
 export const IconSpark = () => <svg {...base}><path d="m12 3 1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9L12 3Z" /></svg>;
+export const IconApps = () => (
+  <svg {...base}>
+    <rect x="3" y="3" width="7" height="7" rx="1.8" />
+    <rect x="14" y="3" width="7" height="7" rx="1.8" />
+    <rect x="3" y="14" width="7" height="7" rx="1.8" />
+    <rect x="14" y="14" width="7" height="7" rx="1.8" />
+  </svg>
+);

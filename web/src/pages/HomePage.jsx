@@ -24,7 +24,6 @@ export default function HomePage({ state, allArticles = articlesData.articles, n
     <div className="stack">
       {/* 1. Hero Banner */}
       <section className="hero-card">
-        <img src="/images/hero-banner.jpg" alt="بانر Nexa World للتعلم التفاعلي العربي" className="hero-bg" />
         <div className="hero-overlay">
           <span className="hero-kicker">عالم المعرفة والتحديات التعليمية</span>
           <h1>اكتشف معلومات جديدة، اختبر ذكاءك، واستمتع بالتعلم</h1>
@@ -194,7 +193,7 @@ export default function HomePage({ state, allArticles = articlesData.articles, n
                 style={{ padding: 0, overflow: 'hidden' }}
               >
                 {cover ? (
-                  <img src={cover} alt={article.title} loading="lazy" style={{ width: '100%', height: 140, objectFit: 'cover' }} />
+                  <img src={cover} alt={article.title} width="320" height="140" loading="lazy" decoding="async" style={{ width: '100%', height: 140, objectFit: 'cover' }} />
                 ) : (
                   <div style={{ height: 90, background: 'linear-gradient(135deg, #0B1B3B, #0284C7)' }} />
                 )}

@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from './fetchWithTimeout';
+
 async function readJsonSafe(res) {
   try {
     return await res.json();
@@ -10,25 +12,61 @@ function makeError(data, fallback) {
   return new Error(data?.error || fallback);
 }
 
+function authHeaders(token, extra = {}) {
+  return {
+    Authorization: `Bearer ${token}`,
+    ...extra,
+  };
+}
+
 /**
- * Public fetch of published D1 articles.
- * Silently returns [] when offline, running locally without Pages Functions, or before D1 is bound.
+ * Public paginated fetch of published D1 articles (metadata only, no body).
+ * Supports { limit, offset, throwOnError } so callers can display retry UI on network failure.
  */
-export async function fetchPublishedArticles() {
+export async function fetchPublishedArticles({ limit = 12, offset = 0, throwOnError = false } = {}) {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
   try {
-    const res = await fetch('/api/articles', { headers: { Accept: 'application/json' } });
-    if (!res.ok) return [];
+    const res = await fetchWithTimeout(`/api/articles?${qs.toString()}`, {
+      headers: { Accept: 'application/json' },
+    });
+    if (!res.ok) {
+      if (throwOnError) {
+        const data = await readJsonSafe(res);
+        throw makeError(data, 'تعذر تحميل المقالات من الخادم.');
+      }
+      return [];
+    }
     const ct = res.headers.get('content-type') || '';
     if (!ct.includes('application/json')) return [];
     const data = await res.json();
     return Array.isArray(data?.articles) ? data.articles : [];
-  } catch {
+  } catch (err) {
+    if (throwOnError) throw err;
     return [];
   }
 }
 
+/**
+ * Fetches a single article (including full body) on demand.
+ */
+export async function fetchArticleById(id, token = '') {
+  const headers = { Accept: 'application/json' };
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const res = await fetchWithTimeout(`/api/articles/${encodeURIComponent(id)}`, { headers });
+  const data = await readJsonSafe(res);
+  if (res.status === 401) {
+    const err = makeError(data, 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً.');
+    err.status = 401;
+    throw err;
+  }
+  if (!res.ok || !data?.article) {
+    throw makeError(data, 'تعذر تحميل تفاصيل المقال.');
+  }
+  return data.article;
+}
+
 export async function loginAdmin(password) {
-  const res = await fetch('/api/admin/login', {
+  const res = await fetchWithTimeout('/api/admin/login', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify({ password }),
@@ -40,15 +78,9 @@ export async function loginAdmin(password) {
   return data.token;
 }
 
-function authHeaders(token, extra = {}) {
-  return {
-    Authorization: `Bearer ${token}`,
-    ...extra,
-  };
-}
-
-export async function fetchAdminArticles(token) {
-  const res = await fetch('/api/admin/articles', {
+export async function fetchAdminArticles(token, { limit = 20, offset = 0 } = {}) {
+  const qs = new URLSearchParams({ limit: String(limit), offset: String(offset) });
+  const res = await fetchWithTimeout(`/api/admin/articles?${qs.toString()}`, {
     headers: authHeaders(token, { Accept: 'application/json' }),
   });
   const data = await readJsonSafe(res);
@@ -61,26 +93,8 @@ export async function fetchAdminArticles(token) {
   return Array.isArray(data?.articles) ? data.articles : [];
 }
 
-export async function uploadArticleImage(token, file) {
-  const formData = new FormData();
-  formData.append('image', file);
-  const res = await fetch('/api/upload', {
-    method: 'POST',
-    headers: authHeaders(token),
-    body: formData,
-  });
-  const data = await readJsonSafe(res);
-  if (res.status === 401) {
-    const err = makeError(data, 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً.');
-    err.status = 401;
-    throw err;
-  }
-  if (!res.ok || !data?.url) throw makeError(data, 'فشل رفع الصورة إلى Cloudflare R2.');
-  return data;
-}
-
 export async function createArticle(token, payload) {
-  const res = await fetch('/api/articles', {
+  const res = await fetchWithTimeout('/api/articles', {
     method: 'POST',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -96,7 +110,7 @@ export async function createArticle(token, payload) {
 }
 
 export async function updateArticle(token, id, payload) {
-  const res = await fetch(`/api/articles/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`/api/articles/${encodeURIComponent(id)}`, {
     method: 'PUT',
     headers: authHeaders(token, { 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
@@ -112,7 +126,7 @@ export async function updateArticle(token, id, payload) {
 }
 
 export async function deleteArticle(token, id) {
-  const res = await fetch(`/api/articles/${encodeURIComponent(id)}`, {
+  const res = await fetchWithTimeout(`/api/articles/${encodeURIComponent(id)}`, {
     method: 'DELETE',
     headers: authHeaders(token),
   });

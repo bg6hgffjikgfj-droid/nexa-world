@@ -1,12 +1,23 @@
 import React from 'react';
 import Footer from '../components/Footer';
+import { NetworkError, PageLoader } from '../components/NetworkState';
 import { gamesData, getGameBestLabel } from '../utils/dataHelpers';
 import { TEMPLATE_BY_ID } from '../utils/gameTemplates';
 import { triggerSectionDirectLink } from '../utils/directLink';
 
 const FILTERS = ['الكل', 'ألعاب الذكاء والتركيز', 'ألعاب الكلمات والألغاز'];
 
-export default function GamesPage({ state, allGames = gamesData.gameItems, gameItemsByGame = {}, filter, onFilterChange, navigate }) {
+export default function GamesPage({
+  state,
+  allGames = gamesData.gameItems,
+  gameItemsByGame = {},
+  filter,
+  onFilterChange,
+  loading = false,
+  error = '',
+  onRetry,
+  navigate,
+}) {
   const source = Array.isArray(allGames) && allGames.length > 0 ? allGames : gamesData.gameItems;
   const items = filter === 'الكل' ? source : source.filter((g) => g.category === filter);
 
@@ -19,6 +30,8 @@ export default function GamesPage({ state, allGames = gamesData.gameItems, gameI
         </div>
       </div>
 
+      <NetworkError message={error} onRetry={onRetry} />
+
       <div className="chips">
         {FILTERS.map((f) => (
           <button key={f} type="button" className={`chip ${filter === f ? 'active' : ''}`} onClick={() => onFilterChange(f)}>
@@ -26,6 +39,10 @@ export default function GamesPage({ state, allGames = gamesData.gameItems, gameI
           </button>
         ))}
       </div>
+
+      {loading && source.length <= gamesData.gameItems.length && (
+        <PageLoader label="جارٍ تحديث الألعاب المضافة..." />
+      )}
 
       <div className="grid-auto">
         {items.map((game) => {
@@ -40,6 +57,18 @@ export default function GamesPage({ state, allGames = gamesData.gameItems, gameI
               onClick={() => { triggerSectionDirectLink('games'); navigate(`/game/${game.type}`); }}
               style={{ borderTop: `3px solid ${game.accentColor || '#06B6D4'}` }}
             >
+              {game.imageUrl && (
+                <img
+                  src={game.imageUrl}
+                  alt={game.title}
+                  width="320"
+                  height="140"
+                  loading="lazy"
+                  decoding="async"
+                  style={{ width: '100%', height: 140, objectFit: 'cover', borderRadius: 12, marginBottom: 10 }}
+                  onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                />
+              )}
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8, marginBottom: 6, flexWrap: 'wrap' }}>
                 <span className="pill">{tpl ? tpl.shortLabel : game.category}</span>
                 {bestLabel && <span className="pill pill-gold">{bestLabel}</span>}

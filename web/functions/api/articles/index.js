@@ -1,29 +1,40 @@
 import {
   ARTICLE_CATEGORIES,
+  PUBLIC_CACHE_HEADERS,
   errorJson,
   estimateReadMinutes,
   json,
   mapDbRowToArticle,
+  parsePagination,
   requireAdmin,
   sanitizeImageUrl,
 } from '../_utils.js';
 
-export async function onRequestGet({ env }) {
+export async function onRequestGet({ request, env }) {
   if (!env.DB) {
     // Graceful empty list before D1 is bound so public site continues showing the 43 bundled articles
-    return json({ articles: [], configured: false });
+    return json({ articles: [], configured: false }, 200, PUBLIC_CACHE_HEADERS);
   }
+
+  const { limit, offset } = parsePagination(request.url, 12, 20);
 
   try {
     const { results } = await env.DB.prepare(
-      `SELECT id, title, category_id, category_title, summary, body, image_url, image_key,
+      `SELECT id, title, category_id, category_title, summary, image_url, image_key,
               read_minutes, status, publish_date, created_at, updated_at
        FROM articles
        WHERE status = 'published'
-       ORDER BY publish_date DESC, created_at DESC`
-    ).all();
+       ORDER BY publish_date DESC, created_at DESC
+       LIMIT ? OFFSET ?`
+    )
+      .bind(limit, offset)
+      .all();
 
-    return json({ articles: (results || []).map(mapDbRowToArticle), configured: true });
+    return json(
+      { articles: (results || []).map(mapDbRowToArticle), configured: true },
+      200,
+      PUBLIC_CACHE_HEADERS
+    );
   } catch {
     return errorJson('تعذر جلب المقالات المنشورة من قاعدة البيانات.', 500);
   }
@@ -49,9 +60,13 @@ export async function onRequestPost({ request, env }) {
   const summary = String(body?.summary || '').trim();
   const articleBody = String(body?.body || '').trim();
   const status = body?.status === 'published' ? 'published' : 'draft';
-  const imageUrl = sanitizeImageUrl(body?.imageUrl);
-  const imageKey = String(body?.imageKey || '').trim();
+  const rawImageUrl = String(body?.imageUrl || '').trim();
+  const imageUrl = sanitizeImageUrl(rawImageUrl);
+  const imageKey = '';
 
+  if (rawImageUrl && !imageUrl) {
+    return errorJson('رابط الصورة غير صالح. استخدم رابطاً يبدأ بـ https:// أو http:// أو /images/.', 400);
+  }
   if (title.length < 3 || title.length > 200) {
     return errorJson('يجب أن يكون عنوان المقال بين 3 و200 حرف.', 400);
   }
@@ -64,9 +79,6 @@ export async function onRequestPost({ request, env }) {
   }
   if (articleBody.length < 20 || articleBody.length > 50000) {
     return errorJson('يجب أن يحتوي نص المقال على 20 حرفاً على الأقل.', 400);
-  }
-  if (imageKey && !/^articles\/[a-f0-9-]+\.(jpg|png|webp)$/.test(imageKey)) {
-    return errorJson('معرّف الصورة غير صالح.', 400);
   }
 
   const id = `d1_${crypto.randomUUID()}`;

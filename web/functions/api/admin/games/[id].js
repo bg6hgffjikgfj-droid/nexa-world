@@ -1,5 +1,5 @@
 import { json, errorJson, requireAdmin } from '../../_utils.js';
-import { isNoSuchTableError, mapDbGameRow, validateGameInput } from '../../_gameUtils.js';
+import { isNoSuchColumnError, isNoSuchTableError, mapDbGameRow, validateGameInput } from '../../_gameUtils.js';
 
 export async function onRequestPut({ params, request, env }) {
   const denied = await requireAdmin(request, env);
@@ -19,12 +19,25 @@ export async function onRequestPut({ params, request, env }) {
   }
 
   try {
-    const existing = await env.DB.prepare(
-      `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size
-       FROM games WHERE id = ?`
-    )
-      .bind(id)
-      .first();
+    let hasImageUrlCol = true;
+    let existing;
+    try {
+      existing = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, image_url, template, status, round_size
+         FROM games WHERE id = ?`
+      )
+        .bind(id)
+        .first();
+    } catch (err) {
+      if (!isNoSuchColumnError(err)) throw err;
+      hasImageUrlCol = false;
+      existing = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size
+         FROM games WHERE id = ?`
+      )
+        .bind(id)
+        .first();
+    }
 
     if (!existing) return errorJson('اللعبة غير موجودة.', 404);
 
@@ -32,20 +45,38 @@ export async function onRequestPut({ params, request, env }) {
     if (check.error) return errorJson(check.error, 400);
     const g = check.value;
 
-    await env.DB.prepare(
-      `UPDATE games
-       SET title = ?, category = ?, description = ?, skill_tag = ?, accent_color = ?, status = ?, round_size = ?, updated_at = datetime('now')
-       WHERE id = ?`
-    )
-      .bind(g.title, g.category, g.description, g.skillTag, g.accentColor, g.status, g.roundSize, id)
-      .run();
+    let updated;
+    if (hasImageUrlCol) {
+      await env.DB.prepare(
+        `UPDATE games
+         SET title = ?, category = ?, description = ?, skill_tag = ?, accent_color = ?, image_url = ?, status = ?, round_size = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(g.title, g.category, g.description, g.skillTag, g.accentColor, g.imageUrl, g.status, g.roundSize, id)
+        .run();
 
-    const updated = await env.DB.prepare(
-      `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size, created_at, updated_at
-       FROM games WHERE id = ?`
-    )
-      .bind(id)
-      .first();
+      updated = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, image_url, template, status, round_size, created_at, updated_at
+         FROM games WHERE id = ?`
+      )
+        .bind(id)
+        .first();
+    } else {
+      await env.DB.prepare(
+        `UPDATE games
+         SET title = ?, category = ?, description = ?, skill_tag = ?, accent_color = ?, status = ?, round_size = ?, updated_at = datetime('now')
+         WHERE id = ?`
+      )
+        .bind(g.title, g.category, g.description, g.skillTag, g.accentColor, g.status, g.roundSize, id)
+        .run();
+
+      updated = await env.DB.prepare(
+        `SELECT id, title, category, description, skill_tag, accent_color, template, status, round_size, created_at, updated_at
+         FROM games WHERE id = ?`
+      )
+        .bind(id)
+        .first();
+    }
 
     return json({ game: mapDbGameRow(updated) });
   } catch (err) {

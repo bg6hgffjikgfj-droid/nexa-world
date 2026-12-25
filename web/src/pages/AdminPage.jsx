@@ -1,16 +1,16 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useState } from 'react';
 import { IconBack } from '../components/Icons';
 import AdminGamesTab from '../components/admin/AdminGamesTab';
+import AdminAppsTab from '../components/admin/AdminAppsTab';
 import {
   createArticle,
   deleteArticle,
   fetchAdminArticles,
+  fetchArticleById,
   loginAdmin,
   updateArticle,
-  uploadArticleImage,
 } from '../utils/api';
 import { articlesData } from '../utils/dataHelpers';
-import { compressImageForUpload, formatBytesKb } from '../utils/imageCompress';
 
 const EMPTY_FORM = {
   id: null,
@@ -23,7 +23,7 @@ const EMPTY_FORM = {
   imageKey: '',
 };
 
-export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate, goBack }) {
+export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsChanged, navigate, goBack }) {
   // Token lives strictly in React memory — never stored in localStorage or sessionStorage
   const [token, setToken] = useState('');
   const [password, setPassword] = useState('');
@@ -38,29 +38,13 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
 
   const [mode, setMode] = useState('list'); // 'list' | 'form'
   const [form, setForm] = useState(EMPTY_FORM);
-  const [pendingImage, setPendingImage] = useState(null); // compressed object
-  const [compressing, setCompressing] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState(null);
-
-  const fileInputRef = useRef(null);
 
   const showToast = useCallback((type, text) => {
     setBannerMsg({ type, text });
   }, []);
-
-  const clearPendingImage = () => {
-    setPendingImage((prev) => {
-      if (prev?.previewUrl) URL.revokeObjectURL(prev.previewUrl);
-      return null;
-    });
-  };
-
-  useEffect(() => {
-    return () => {
-      if (pendingImage?.previewUrl) URL.revokeObjectURL(pendingImage.previewUrl);
-    };
-  }, [pendingImage]);
 
   const handleUnauthorized = useCallback((err) => {
     if (err?.status === 401) {
@@ -110,23 +94,22 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
   };
 
   const handleLogout = () => {
-    clearPendingImage();
     setToken('');
     setArticles([]);
     setMode('list');
     setForm(EMPTY_FORM);
+    setPreviewError(false);
     setBannerMsg({ type: '', text: '' });
   };
 
   const openNewForm = () => {
-    clearPendingImage();
     setForm(EMPTY_FORM);
+    setPreviewError(false);
     setBannerMsg({ type: '', text: '' });
     setMode('form');
   };
 
-  const openEditForm = (article) => {
-    clearPendingImage();
+  const openEditForm = async (article) => {
     setForm({
       id: article.id,
       title: article.title || '',
@@ -135,31 +118,25 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
       body: article.body || '',
       status: article.status === 'published' ? 'published' : 'draft',
       imageUrl: article.imageUrl || '',
-      imageKey: article.imageKey || '',
+      imageKey: '',
     });
+    setPreviewError(false);
     setBannerMsg({ type: '', text: '' });
     setMode('form');
-  };
-
-  const handlePickImage = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = '';
-    if (!file) return;
-    setCompressing(true);
-    setBannerMsg({ type: '', text: '' });
-    try {
-      const compressed = await compressImageForUpload(file);
-      clearPendingImage();
-      setPendingImage(compressed);
-    } catch (err) {
-      showToast('error', err.message);
-    } finally {
-      setCompressing(false);
+    if (!article.body) {
+      try {
+        const full = await fetchArticleById(article.id, token);
+        setForm((prev) => (prev.id === full.id ? { ...prev, body: full.body || '' } : prev));
+      } catch (err) {
+        if (!handleUnauthorized(err)) {
+          showToast('error', err.message || 'تعذر تحميل نص المقال.');
+        }
+      }
     }
   };
 
   const handleRemoveImage = () => {
-    clearPendingImage();
+    setPreviewError(false);
     setForm((prev) => ({ ...prev, imageUrl: '', imageKey: '' }));
   };
 
@@ -181,23 +158,15 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
 
     setSaving(true);
     try {
-      let imageUrl = form.imageUrl;
-      let imageKey = form.imageKey;
-
-      if (pendingImage?.file) {
-        const uploaded = await uploadArticleImage(token, pendingImage.file);
-        imageUrl = uploaded.url;
-        imageKey = uploaded.key;
-      }
-
+      const trimmedImageUrl = form.imageUrl.trim();
       const payload = {
         title: form.title.trim(),
         categoryId: form.categoryId,
         summary: form.summary.trim(),
         body: form.body.trim(),
         status: form.status,
-        imageUrl,
-        imageKey,
+        imageUrl: trimmedImageUrl,
+        imageKey: '',
       };
 
       if (form.id) {
@@ -208,7 +177,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
         showToast('success', payload.status === 'published' ? 'تم نشر المقال الجديد بنجاح.' : 'تم حفظ المقال كمسودة بنجاح.');
       }
 
-      clearPendingImage();
+      setPreviewError(false);
       await loadList(token);
       if (typeof onArticlesChanged === 'function') await onArticlesChanged();
       setMode('list');
@@ -253,7 +222,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
 
         <form className="card stack-sm" onSubmit={handleLogin}>
           <div style={{ textAlign: 'center', marginBottom: 8 }}>
-            <img src="/icons/icon-192.png" alt="شعار Nexa World" width="52" height="52" style={{ margin: '0 auto 8px', borderRadius: 14 }} />
+            <img src="/icons/icon-192.png" alt="شعار Nexa World" width="52" height="52" loading="lazy" decoding="async" style={{ margin: '0 auto 8px', borderRadius: 14 }} />
             <h2 style={{ margin: 0, fontSize: '1.2rem' }}>دخول المدير</h2>
             <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
               يتم التحقق من كلمة السر بأمان على خادم Cloudflare Functions عبر المتغير ADMIN_PASSWORD.
@@ -293,7 +262,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
       ? articles
       : articles.filter((a) => (statusFilter === 'published' ? a.status === 'published' : a.status !== 'published'));
 
-  const activePreview = pendingImage?.previewUrl || form.imageUrl;
+  const activePreview = form.imageUrl.trim();
 
   return (
     <div className="stack">
@@ -307,13 +276,15 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
           <IconBack />
         </button>
         <h1 style={{ flex: 1 }}>
-          {activeTab === 'games'
-            ? 'إدارة الألعاب'
-            : mode === 'form'
-              ? form.id
-                ? 'تعديل مقال'
-                : 'إضافة مقال جديد'
-              : 'إدارة المقالات'}
+          {activeTab === 'apps'
+            ? 'إدارة التطبيقات'
+            : activeTab === 'games'
+              ? 'إدارة الألعاب'
+              : mode === 'form'
+                ? form.id
+                  ? 'تعديل مقال'
+                  : 'إضافة مقال جديد'
+                : 'إدارة المقالات'}
         </h1>
         <button type="button" className="chip" onClick={handleLogout}>
           خروج
@@ -321,6 +292,19 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
       </div>
 
       <div className="admin-tab-bar" role="tablist" aria-label="أقسام لوحة التحكم">
+        <button
+          type="button"
+          role="tab"
+          aria-selected={activeTab === 'apps'}
+          className={`btn ${activeTab === 'apps' ? 'btn-cyan' : 'btn-outline'}`}
+          style={{ flex: 1 }}
+          onClick={() => {
+            setActiveTab('apps');
+            setBannerMsg({ type: '', text: '' });
+          }}
+        >
+          التطبيقات
+        </button>
         <button
           type="button"
           role="tab"
@@ -353,6 +337,16 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
         <div className={`admin-alert ${bannerMsg.type === 'error' ? 'error' : 'success'}`} role="status">
           {bannerMsg.text}
         </div>
+      )}
+
+      {activeTab === 'apps' && (
+        <AdminAppsTab
+          token={token}
+          onAppsChanged={onAppsChanged}
+          onUnauthorized={handleUnauthorized}
+          onToast={showToast}
+          navigate={navigate}
+        />
       )}
 
       {activeTab === 'games' && (
@@ -419,7 +413,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
               {visibleArticles.map((art) => (
                 <div key={art.id} className="card admin-article-row">
                   {art.imageUrl ? (
-                    <img src={art.imageUrl} alt={art.title} className="admin-thumb" />
+                    <img src={art.imageUrl} alt={art.title} width="78" height="78" loading="lazy" decoding="async" className="admin-thumb" />
                   ) : (
                     <div className="admin-thumb admin-thumb-placeholder">صورة</div>
                   )}
@@ -477,39 +471,49 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
           </div>
 
           <div>
-            <span className="form-label">صورة المقال (رفع مباشر من الهاتف)</span>
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/jpeg,image/png,image/webp"
-              onChange={handlePickImage}
-              style={{ display: 'none' }}
-            />
-            <div className="btn-row" style={{ marginTop: 6 }}>
-              <button
-                type="button"
-                className="btn btn-cyan"
+            <label htmlFor="art-image-url" className="form-label">رابط صورة المقال (اختياري)</label>
+            <div className="btn-row" style={{ marginTop: 6, alignItems: 'center' }}>
+              <input
+                id="art-image-url"
+                type="text"
+                inputMode="url"
+                className="input"
+                dir="ltr"
                 style={{ flex: 1 }}
-                onClick={() => fileInputRef.current?.click()}
-                disabled={compressing || saving}
-              >
-                {compressing ? 'جارٍ ضغط الصورة...' : activePreview ? 'تغيير الصورة' : 'اختر صورة'}
-              </button>
+                placeholder="https://example.com/image.jpg"
+                value={form.imageUrl}
+                onChange={(e) => {
+                  setPreviewError(false);
+                  setForm((p) => ({ ...p, imageUrl: e.target.value, imageKey: '' }));
+                }}
+                disabled={saving}
+              />
               {activePreview && (
                 <button type="button" className="btn btn-outline" onClick={handleRemoveImage} disabled={saving}>
                   إزالة
                 </button>
               )}
             </div>
+            <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginTop: 4 }}>
+              أدخل رابطاً مباشراً للصورة يبدأ بـ https:// أو http:// أو /images/.
+            </div>
 
-            {pendingImage && (
-              <div className="pill pill-success" style={{ marginTop: 8 }}>
-                تم التحجيم والضغط: {formatBytesKb(pendingImage.originalBytes)} ← {formatBytesKb(pendingImage.compressedBytes)} ({pendingImage.width}×{pendingImage.height})
-              </div>
+            {activePreview && !previewError && (
+              <img
+                src={activePreview}
+                alt="معاينة صورة المقال"
+                width="360"
+                height="200"
+                loading="lazy"
+                decoding="async"
+                className="admin-preview-img"
+                onError={() => setPreviewError(true)}
+              />
             )}
-
-            {activePreview && (
-              <img src={activePreview} alt="معاينة صورة المقال" className="admin-preview-img" />
+            {activePreview && previewError && (
+              <div className="admin-alert error" style={{ marginTop: 8 }}>
+                تعذر تحميل المعاينة من هذا الرابط — تأكد أنه رابط صورة مباشر وصحيح.
+              </div>
             )}
           </div>
 
@@ -561,8 +565,8 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
           </div>
 
           <div className="btn-row" style={{ marginTop: 8 }}>
-            <button type="submit" className="btn btn-gold" style={{ flex: 2 }} disabled={saving || compressing}>
-              {saving ? 'جارٍ الحفظ والرفع...' : form.id ? 'حفظ التعديلات' : form.status === 'published' ? 'نشر المقال' : 'حفظ كمسودة'}
+            <button type="submit" className="btn btn-gold" style={{ flex: 2 }} disabled={saving}>
+              {saving ? 'جارٍ الحفظ...' : form.id ? 'حفظ التعديلات' : form.status === 'published' ? 'نشر المقال' : 'حفظ كمسودة'}
             </button>
             <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => setMode('list')} disabled={saving}>
               إلغاء
@@ -576,7 +580,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, navigate,
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
             <h2 style={{ marginTop: 0 }}>تأكيد حذف المقال</h2>
             <p style={{ color: 'var(--text-muted)' }}>
-              هل أنت متأكد من حذف «{deleteTarget.title}»؟ سيتم حذفه من قاعدة البيانات مع صورته المخزنة في R2.
+              هل أنت متأكد من حذف «{deleteTarget.title}»؟ سيتم حذفه نهائياً من قاعدة البيانات.
             </p>
             <div className="btn-row">
               <button type="button" className="btn btn-danger" style={{ flex: 1 }} onClick={confirmDelete} disabled={saving}>

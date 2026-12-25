@@ -1,3 +1,5 @@
+import { sanitizeImageUrl } from './_utils.js';
+
 export const GAME_TEMPLATES = [
   { id: 'mcq', label: 'اختبار اختيار من متعدد' },
   { id: 'true_false', label: 'صح أم خطأ' },
@@ -35,6 +37,11 @@ export function isNoSuchTableError(err) {
   return /no such table/i.test(msg);
 }
 
+export function isNoSuchColumnError(err) {
+  const msg = String(err?.message || err || '');
+  return /no such column|has no column/i.test(msg);
+}
+
 export function validateGameInput(body, existing = null) {
   const title = cleanText(body?.title ?? existing?.title, 120);
   if (title.length < 2) {
@@ -63,8 +70,16 @@ export function validateGameInput(body, existing = null) {
   const rawRound = Number(body?.roundSize ?? existing?.round_size ?? 6);
   const roundSize = Number.isFinite(rawRound) ? Math.min(20, Math.max(2, Math.round(rawRound))) : 6;
 
+  const rawImageUrl = body?.imageUrl !== undefined
+    ? cleanText(body.imageUrl, 500)
+    : cleanText(existing?.image_url, 500);
+  const imageUrl = sanitizeImageUrl(rawImageUrl);
+  if (rawImageUrl && !imageUrl) {
+    return { error: 'رابط صورة اللعبة غير صالح. استخدم رابطاً يبدأ بـ https:// أو http:// أو /images/.' };
+  }
+
   return {
-    value: { title, description, category, skillTag, accentColor, template, status, roundSize },
+    value: { title, description, category, skillTag, accentColor, imageUrl, template, status, roundSize },
   };
 }
 
@@ -161,6 +176,7 @@ export function mapDbGameRow(row) {
     description: row.description,
     skillTag: row.skill_tag || 'تحدي ذكي',
     accentColor: row.accent_color || '#06B6D4',
+    imageUrl: row.image_url || '',
     template: row.template,
     status: row.status,
     roundSize: Number(row.round_size) || 6,

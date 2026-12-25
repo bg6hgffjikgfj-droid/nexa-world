@@ -1,10 +1,70 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { IconBack, IconShare } from '../components/Icons';
+import { NetworkError, PageLoader } from '../components/NetworkState';
+import { fetchArticleById } from '../utils/api';
 import { articlesData, getArticleById, getArticleCoverImage, getQuizById, getRelatedArticles } from '../utils/dataHelpers';
 
+function needsFullBodyFetch(art) {
+  if (!art) return false;
+  if (!art.isRemote) return false;
+  const hasContent =
+    (typeof art.body === 'string' && art.body.trim().length > 0) ||
+    (Array.isArray(art.paragraphs) && art.paragraphs.length > 0) ||
+    (Array.isArray(art.sections) && art.sections.length > 0);
+  return !hasContent;
+}
+
 export default function ArticleReaderPage({ articleId, allArticles = articlesData.articles, navigate, goBack }) {
-  const article = useMemo(() => getArticleById(articleId, allArticles), [articleId, allArticles]);
+  const localMatch = useMemo(() => getArticleById(articleId, allArticles), [articleId, allArticles]);
+  const [remoteArticle, setRemoteArticle] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
   const [shareMsg, setShareMsg] = useState('');
+
+  const loadFullArticle = useCallback(async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const full = await fetchArticleById(articleId);
+      setRemoteArticle(full);
+    } catch (err) {
+      setError(err.message);
+    } finally {
+      setLoading(false);
+    }
+  }, [articleId]);
+
+  useEffect(() => {
+    setRemoteArticle(null);
+    if (!localMatch || needsFullBodyFetch(localMatch)) {
+      loadFullArticle();
+    }
+  }, [articleId, localMatch, loadFullArticle]);
+
+  const article = remoteArticle || localMatch;
+
+  if (loading && (!article || needsFullBodyFetch(article))) {
+    return (
+      <article className="stack">
+        <div className="sub-bar">
+          <button type="button" className="icon-btn" onClick={goBack} aria-label="رجوع"><IconBack /></button>
+        </div>
+        <PageLoader label="جارٍ تحميل محتوى المقال..." />
+      </article>
+    );
+  }
+
+  if (!article && error) {
+    return (
+      <div className="stack">
+        <div className="sub-bar">
+          <button type="button" className="icon-btn" onClick={goBack} aria-label="رجوع"><IconBack /></button>
+        </div>
+        <NetworkError message={error} onRetry={loadFullArticle} />
+        <button type="button" className="btn btn-outline" onClick={() => navigate('/articles')}>العودة للمقالات</button>
+      </div>
+    );
+  }
 
   if (!article) {
     return (
@@ -45,8 +105,20 @@ export default function ArticleReaderPage({ articleId, allArticles = articlesDat
         </button>
       </div>
 
+      {error && needsFullBodyFetch(article) && (
+        <NetworkError message={error} onRetry={loadFullArticle} />
+      )}
+
       {cover ? (
-        <img src={cover} alt={article.title} className="article-cover" />
+        <img
+          src={cover}
+          alt={article.title}
+          className="article-cover"
+          width="800"
+          height="320"
+          loading="lazy"
+          decoding="async"
+        />
       ) : (
         <div className="navy-card" style={{ minHeight: 120, display: 'flex', alignItems: 'center' }}>
           <span className="pill pill-gold">{article.category}</span>

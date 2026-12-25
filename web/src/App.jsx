@@ -1,5 +1,6 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import {
+  IconApps,
   IconArticle,
   IconDownload,
   IconGame,
@@ -11,24 +12,33 @@ import {
   IconSun,
   IconTrophy,
 } from './components/Icons';
+import { PageLoader } from './components/NetworkState';
 import HomePage from './pages/HomePage';
-import QuizzesPage from './pages/QuizzesPage';
-import QuizRunnerPage from './pages/QuizRunnerPage';
-import GamesPage from './pages/GamesPage';
-import GamePlayerPage from './pages/GamePlayerPage';
-import ChallengesPage from './pages/ChallengesPage';
-import ArticlesPage from './pages/ArticlesPage';
-import ArticleReaderPage from './pages/ArticleReaderPage';
-import AchievementsPage from './pages/AchievementsPage';
-import AdminPage from './pages/AdminPage';
-import { FactsLibraryPage, InfoPage, SearchPage, SettingsPage } from './pages/UtilityPages';
 import { fetchPublishedArticles } from './utils/api';
 import { fetchPublicGamesData } from './utils/gamesApi';
+import { fetchPublicApps } from './utils/appsApi';
 import { gamesData, mergeArticles } from './utils/dataHelpers';
 import { applyGameCompletion, applyQuizCompletion, applySeenGameItems, loadState, resetState, saveState } from './utils/storage';
 
+// Route-level code splitting so Home never downloads games, quizzes, apps, or admin bundles
+const AppsPage = lazy(() => import('./pages/AppsPage'));
+const QuizzesPage = lazy(() => import('./pages/QuizzesPage'));
+const QuizRunnerPage = lazy(() => import('./pages/QuizRunnerPage'));
+const GamesPage = lazy(() => import('./pages/GamesPage'));
+const GamePlayerPage = lazy(() => import('./pages/GamePlayerPage'));
+const ChallengesPage = lazy(() => import('./pages/ChallengesPage'));
+const ArticlesPage = lazy(() => import('./pages/ArticlesPage'));
+const ArticleReaderPage = lazy(() => import('./pages/ArticleReaderPage'));
+const AchievementsPage = lazy(() => import('./pages/AchievementsPage'));
+const AdminPage = lazy(() => import('./pages/AdminPage'));
+const FactsLibraryPage = lazy(() => import('./pages/UtilityPages').then((m) => ({ default: m.FactsLibraryPage })));
+const InfoPage = lazy(() => import('./pages/UtilityPages').then((m) => ({ default: m.InfoPage })));
+const SearchPage = lazy(() => import('./pages/UtilityPages').then((m) => ({ default: m.SearchPage })));
+const SettingsPage = lazy(() => import('./pages/UtilityPages').then((m) => ({ default: m.SettingsPage })));
+
 const MAIN_TABS = [
   { path: '/', label: 'الرئيسية', Icon: IconHome },
+  { path: '/apps', label: 'التطبيقات', Icon: IconApps },
   { path: '/quizzes', label: 'الاختبارات', Icon: IconQuiz },
   { path: '/games', label: 'الألعاب', Icon: IconGame },
   { path: '/challenges', label: 'التحديات', Icon: IconTrophy },
@@ -43,6 +53,10 @@ const FONT_SCALES = {
   XLARGE: 1.24,
 };
 
+const ARTICLES_PAGE_SIZE = 12;
+const APPS_PAGE_SIZE = 12;
+const GAMES_PAGE_SIZE = 20;
+
 function getCurrentPath() {
   return window.location.pathname || '/';
 }
@@ -53,25 +67,125 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [gamesFilter, setGamesFilter] = useState('الكل');
   const [installPrompt, setInstallPrompt] = useState(null);
+
+  // Remote articles state (paginated, metadata only)
   const [remoteArticles, setRemoteArticles] = useState([]);
+  const [articlesOffset, setArticlesOffset] = useState(0);
+  const [articlesHasMore, setArticlesHasMore] = useState(false);
+  const [articlesError, setArticlesError] = useState('');
+  const [articlesLoadingMore, setArticlesLoadingMore] = useState(false);
+
+  // Remote games state (fetched lazily ONLY when opening /games or /game/* or after admin change)
   const [remoteGames, setRemoteGames] = useState([]);
   const [remoteGameItems, setRemoteGameItems] = useState({});
+  const [gamesError, setGamesError] = useState('');
+  const [gamesLoading, setGamesLoading] = useState(false);
+  const gamesLoadedRef = useRef(false);
+
+  // Remote apps state (fetched lazily ONLY when opening /apps or after admin change)
+  const [remoteApps, setRemoteApps] = useState([]);
+  const [appsOffset, setAppsOffset] = useState(0);
+  const [appsHasMore, setAppsHasMore] = useState(false);
+  const [appsError, setAppsError] = useState('');
+  const [appsLoading, setAppsLoading] = useState(false);
+  const [appsLoadingMore, setAppsLoadingMore] = useState(false);
+  const appsLoadedRef = useRef(false);
 
   const refreshRemoteArticles = useCallback(async () => {
-    const list = await fetchPublishedArticles();
-    setRemoteArticles(list);
+    setArticlesError('');
+    try {
+      const list = await fetchPublishedArticles({ limit: ARTICLES_PAGE_SIZE, offset: 0, throwOnError: true });
+      setRemoteArticles(list);
+      setArticlesOffset(list.length);
+      setArticlesHasMore(list.length === ARTICLES_PAGE_SIZE);
+    } catch (err) {
+      setArticlesError(err.message);
+    }
   }, []);
+
+  const loadMoreRemoteArticles = useCallback(async () => {
+    if (articlesLoadingMore || !articlesHasMore) return;
+    setArticlesLoadingMore(true);
+    setArticlesError('');
+    try {
+      const batch = await fetchPublishedArticles({ limit: ARTICLES_PAGE_SIZE, offset: articlesOffset, throwOnError: true });
+      setRemoteArticles((prev) => {
+        const seen = new Set(prev.map((a) => a.id));
+        return [...prev, ...batch.filter((a) => a && a.id && !seen.has(a.id))];
+      });
+      setArticlesOffset((prev) => prev + batch.length);
+      setArticlesHasMore(batch.length === ARTICLES_PAGE_SIZE);
+    } catch (err) {
+      setArticlesError(err.message);
+    } finally {
+      setArticlesLoadingMore(false);
+    }
+  }, [articlesHasMore, articlesLoadingMore, articlesOffset]);
 
   const refreshRemoteGames = useCallback(async () => {
-    const data = await fetchPublicGamesData();
-    setRemoteGames(data.games);
-    setRemoteGameItems(data.itemsByGame);
+    setGamesLoading(true);
+    setGamesError('');
+    try {
+      const data = await fetchPublicGamesData({ limit: GAMES_PAGE_SIZE, offset: 0, throwOnError: true });
+      setRemoteGames(data.games);
+      setRemoteGameItems(data.itemsByGame);
+      gamesLoadedRef.current = true;
+    } catch (err) {
+      setGamesError(err.message);
+    } finally {
+      setGamesLoading(false);
+    }
   }, []);
 
+  const refreshRemoteApps = useCallback(async () => {
+    setAppsLoading(true);
+    setAppsError('');
+    try {
+      const list = await fetchPublicApps({ limit: APPS_PAGE_SIZE, offset: 0, throwOnError: true });
+      setRemoteApps(list);
+      setAppsOffset(list.length);
+      setAppsHasMore(list.length === APPS_PAGE_SIZE);
+      appsLoadedRef.current = true;
+    } catch (err) {
+      setAppsError(err.message);
+    } finally {
+      setAppsLoading(false);
+    }
+  }, []);
+
+  const loadMoreRemoteApps = useCallback(async () => {
+    if (appsLoadingMore || !appsHasMore) return;
+    setAppsLoadingMore(true);
+    setAppsError('');
+    try {
+      const batch = await fetchPublicApps({ limit: APPS_PAGE_SIZE, offset: appsOffset, throwOnError: true });
+      setRemoteApps((prev) => {
+        const seen = new Set(prev.map((a) => a.id));
+        return [...prev, ...batch.filter((a) => a && a.id && !seen.has(a.id))];
+      });
+      setAppsOffset((prev) => prev + batch.length);
+      setAppsHasMore(batch.length === APPS_PAGE_SIZE);
+    } catch (err) {
+      setAppsError(err.message);
+    } finally {
+      setAppsLoadingMore(false);
+    }
+  }, [appsHasMore, appsLoadingMore, appsOffset]);
+
+  // Fetch only lightweight paginated articles metadata on initial mount
   useEffect(() => {
     refreshRemoteArticles();
-    refreshRemoteGames();
-  }, [refreshRemoteArticles, refreshRemoteGames]);
+  }, [refreshRemoteArticles]);
+
+  // Lazy-fetch games/apps strictly when their routes are visited
+  useEffect(() => {
+    if ((path === '/games' || path.startsWith('/game/')) && !gamesLoadedRef.current) {
+      refreshRemoteGames();
+    }
+    if (path === '/apps' && !appsLoadedRef.current) {
+      refreshRemoteApps();
+    }
+  }, [path, refreshRemoteGames, refreshRemoteApps]);
 
   const allArticles = mergeArticles(remoteArticles);
   const allGames = [...gamesData.gameItems, ...remoteGames];
@@ -193,6 +307,7 @@ export default function App() {
         <AdminPage
           onArticlesChanged={refreshRemoteArticles}
           onGamesChanged={refreshRemoteGames}
+          onAppsChanged={refreshRemoteApps}
           navigate={navigate}
           goBack={goBack}
         />
@@ -200,6 +315,20 @@ export default function App() {
     }
     if (path === '/') {
       return <HomePage state={state} allArticles={allArticles} navigate={navigate} onSectionClick={handleSectionClick} />;
+    }
+    if (path === '/apps') {
+      return (
+        <AppsPage
+          apps={remoteApps}
+          loading={appsLoading}
+          error={appsError}
+          hasMore={appsHasMore}
+          loadingMore={appsLoadingMore}
+          onRetry={refreshRemoteApps}
+          onLoadMore={loadMoreRemoteApps}
+          navigate={navigate}
+        />
+      );
     }
     if (path === '/quizzes') {
       return <QuizzesPage state={state} navigate={navigate} />;
@@ -216,6 +345,9 @@ export default function App() {
           gameItemsByGame={remoteGameItems}
           filter={gamesFilter}
           onFilterChange={setGamesFilter}
+          loading={gamesLoading}
+          error={gamesError}
+          onRetry={refreshRemoteGames}
           navigate={navigate}
         />
       );
@@ -240,7 +372,17 @@ export default function App() {
       return <ChallengesPage state={state} navigate={navigate} />;
     }
     if (path === '/articles') {
-      return <ArticlesPage allArticles={allArticles} navigate={navigate} />;
+      return (
+        <ArticlesPage
+          allArticles={allArticles}
+          remoteError={articlesError}
+          remoteHasMore={articlesHasMore}
+          loadingMore={articlesLoadingMore}
+          onRetryRemote={refreshRemoteArticles}
+          onLoadMoreRemote={loadMoreRemoteArticles}
+          navigate={navigate}
+        />
+      );
     }
     if (path.startsWith('/article/')) {
       const id = decodeURIComponent(path.replace('/article/', ''));
@@ -282,7 +424,7 @@ export default function App() {
           </button>
 
           <button type="button" className="brand-btn" onClick={() => navigate('/')}>
-            <img src="/icons/icon-192.png" alt="شعار Nexa World" className="brand-logo" />
+            <img src="/icons/icon-192.png" alt="شعار Nexa World" className="brand-logo" width="34" height="34" decoding="async" />
             <div>
               <div className="brand-title">Nexa World</div>
               <div className="brand-slogan">عالم المعرفة والتحديات التعليمية</div>
@@ -329,7 +471,11 @@ export default function App() {
         </div>
       </header>
 
-      <main className="main-content">{renderPage()}</main>
+      <main className="main-content">
+        <Suspense fallback={<PageLoader label="جارٍ تحميل الصفحة..." />}>
+          {renderPage()}
+        </Suspense>
+      </main>
 
       {isMainRoute && (
         <nav className="bottom-nav" aria-label="شريط التنقل السفلي">
@@ -351,7 +497,7 @@ export default function App() {
         <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)}>
           <aside className="drawer-panel" onClick={(e) => e.stopPropagation()} aria-label="القائمة الجانبية">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px 14px', borderBottom: '1px solid var(--border)' }}>
-              <img src="/icons/icon-192.png" alt="شعار Nexa World" width="38" height="38" style={{ borderRadius: 10 }} />
+              <img src="/icons/icon-192.png" alt="شعار Nexa World" width="38" height="38" loading="lazy" decoding="async" style={{ borderRadius: 10 }} />
               <div>
                 <div style={{ fontWeight: 800 }}>Nexa World</div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--cyan)' }}>عالم المعرفة والتحديات</div>
@@ -395,7 +541,7 @@ export default function App() {
             <button type="button" className="drawer-item" onClick={() => navigate('/contact')}>اتصل بنا</button>
             <hr style={{ width: '100%', border: 0, borderTop: '1px solid var(--border)', margin: '8px 0' }} />
             <button type="button" className="drawer-item" onClick={() => navigate('/admin')} style={{ color: 'var(--cyan)' }}>
-              لوحة التحكم (المقالات والألعاب)
+              لوحة التحكم (التطبيقات، المقالات، الألعاب)
             </button>
           </aside>
         </div>

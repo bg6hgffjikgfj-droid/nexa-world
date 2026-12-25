@@ -10,7 +10,26 @@ export const ARTICLE_CATEGORIES = [
   { id: 'learning_skills', title: 'نصائح التعلم وتنمية المهارات' },
 ];
 
-export const MAX_IMAGE_BYTES = 2 * 1024 * 1024; // 2 MB after client-side compression
+export const PUBLIC_CACHE_HEADERS = {
+  'Cache-Control': 'public, max-age=60, stale-while-revalidate=300',
+};
+
+export function parsePagination(requestUrl, defaultLimit = 12, maxLimit = 20) {
+  try {
+    const url = new URL(requestUrl);
+    const rawLimit = Number(url.searchParams.get('limit'));
+    const rawOffset = Number(url.searchParams.get('offset'));
+    const limit = Number.isFinite(rawLimit) && rawLimit > 0
+      ? Math.min(maxLimit, Math.floor(rawLimit))
+      : defaultLimit;
+    const offset = Number.isFinite(rawOffset) && rawOffset >= 0
+      ? Math.floor(rawOffset)
+      : 0;
+    return { limit, offset };
+  } catch {
+    return { limit: defaultLimit, offset: 0 };
+  }
+}
 
 export function json(data, status = 200, extraHeaders = {}) {
   return new Response(JSON.stringify(data), {
@@ -111,7 +130,7 @@ export function estimateReadMinutes(bodyText) {
 export function sanitizeImageUrl(url) {
   const raw = String(url || '').trim();
   if (!raw) return '';
-  if (raw.startsWith('/api/media/') || raw.startsWith('/images/')) return raw;
+  if (raw.startsWith('/images/')) return raw;
   try {
     const parsed = new URL(raw);
     if (parsed.protocol === 'https:' || parsed.protocol === 'http:') return parsed.toString();
@@ -119,29 +138,6 @@ export function sanitizeImageUrl(url) {
     return '';
   }
   return '';
-}
-
-export function detectImageTypeFromBytes(bytes) {
-  if (!bytes || bytes.length < 12) return null;
-  // JPEG: FF D8 FF
-  if (bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) {
-    return { mime: 'image/jpeg', ext: 'jpg' };
-  }
-  // PNG: 89 50 4E 47 0D 0A 1A 0A
-  if (
-    bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47 &&
-    bytes[4] === 0x0d && bytes[5] === 0x0a && bytes[6] === 0x1a && bytes[7] === 0x0a
-  ) {
-    return { mime: 'image/png', ext: 'png' };
-  }
-  // WebP: RIFF....WEBP
-  if (
-    bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46 &&
-    bytes[8] === 0x57 && bytes[9] === 0x45 && bytes[10] === 0x42 && bytes[11] === 0x50
-  ) {
-    return { mime: 'image/webp', ext: 'webp' };
-  }
-  return null;
 }
 
 export function mapDbRowToArticle(row) {

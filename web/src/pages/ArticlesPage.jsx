@@ -1,11 +1,23 @@
 import React, { useMemo, useState } from 'react';
 import Footer from '../components/Footer';
+import { NetworkError } from '../components/NetworkState';
 import { articlesData, getArticleCoverImage } from '../utils/dataHelpers';
 import { triggerSectionDirectLink } from '../utils/directLink';
 
-export default function ArticlesPage({ allArticles = articlesData.articles, navigate }) {
+const CLIENT_PAGE_SIZE = 12;
+
+export default function ArticlesPage({
+  allArticles = articlesData.articles,
+  remoteError = '',
+  remoteHasMore = false,
+  loadingMore = false,
+  onRetryRemote,
+  onLoadMoreRemote,
+  navigate,
+}) {
   const [query, setQuery] = useState('');
   const [selectedCat, setSelectedCat] = useState('all');
+  const [visibleCount, setVisibleCount] = useState(CLIENT_PAGE_SIZE);
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -24,6 +36,19 @@ export default function ArticlesPage({ allArticles = articlesData.articles, navi
     });
   }, [allArticles, query, selectedCat]);
 
+  const displayed = filtered.slice(0, visibleCount);
+  const canShowMoreLocal = visibleCount < filtered.length;
+  const showLoadMore = canShowMoreLocal || remoteHasMore;
+
+  const handleLoadMore = () => {
+    if (canShowMoreLocal) {
+      setVisibleCount((prev) => prev + CLIENT_PAGE_SIZE);
+    } else if (remoteHasMore && typeof onLoadMoreRemote === 'function') {
+      onLoadMoreRemote();
+      setVisibleCount((prev) => prev + CLIENT_PAGE_SIZE);
+    }
+  };
+
   return (
     <div className="stack">
       <div className="section-header">
@@ -36,17 +61,29 @@ export default function ArticlesPage({ allArticles = articlesData.articles, navi
         </button>
       </div>
 
+      <NetworkError message={remoteError} onRetry={onRetryRemote} />
+
       <input
         type="search"
         className="input"
         placeholder="ابحث داخل المقالات بالعنوان أو الموضوع..."
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          setQuery(e.target.value);
+          setVisibleCount(CLIENT_PAGE_SIZE);
+        }}
         aria-label="بحث في المقالات"
       />
 
       <div className="chips">
-        <button type="button" className={`chip ${selectedCat === 'all' ? 'active' : ''}`} onClick={() => setSelectedCat('all')}>
+        <button
+          type="button"
+          className={`chip ${selectedCat === 'all' ? 'active' : ''}`}
+          onClick={() => {
+            setSelectedCat('all');
+            setVisibleCount(CLIENT_PAGE_SIZE);
+          }}
+        >
           الكل ({allArticles.length})
         </button>
         {articlesData.categories.map((cat) => (
@@ -54,47 +91,68 @@ export default function ArticlesPage({ allArticles = articlesData.articles, navi
             key={cat.id}
             type="button"
             className={`chip ${selectedCat === cat.id ? 'active' : ''}`}
-            onClick={() => setSelectedCat(cat.id)}
+            onClick={() => {
+              setSelectedCat(cat.id);
+              setVisibleCount(CLIENT_PAGE_SIZE);
+            }}
           >
             {cat.title}
           </button>
         ))}
       </div>
 
-      {filtered.length === 0 ? (
+      {displayed.length === 0 ? (
         <div className="card" style={{ textAlign: 'center' }}>
           <h3>لا توجد مقالات مطابقة</h3>
           <p style={{ color: 'var(--text-muted)' }}>جرّب كلمة بحث أخرى أو اختر تصنيفاً مختلفاً.</p>
         </div>
       ) : (
-        <div className="grid-auto grid-auto-3">
-          {filtered.map((article) => {
-            const cover = getArticleCoverImage(article.imageKey, article.imageUrl);
-            return (
-              <button
-                key={article.id}
-                type="button"
-                className="card card-interactive"
-                onClick={() => { triggerSectionDirectLink('articles'); navigate(`/article/${article.id}`); }}
-                style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
-              >
-                {cover ? (
-                  <img src={cover} alt={article.title} loading="lazy" style={{ width: '100%', height: 145, objectFit: 'cover' }} />
-                ) : (
-                  <div style={{ height: 84, background: 'linear-gradient(135deg, #0B1B3B, #0284C7)' }} />
-                )}
-                <div style={{ padding: 14 }}>
-                  <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
-                    <span className="pill">{article.category}</span>
-                    <span className="pill pill-muted">{article.readMinutes} د</span>
+        <>
+          <div className="grid-auto grid-auto-3">
+            {displayed.map((article) => {
+              const cover = getArticleCoverImage(article.imageKey, article.imageUrl);
+              return (
+                <button
+                  key={article.id}
+                  type="button"
+                  className="card card-interactive"
+                  onClick={() => { triggerSectionDirectLink('articles'); navigate(`/article/${article.id}`); }}
+                  style={{ padding: 0, overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
+                >
+                  {cover ? (
+                    <img
+                      src={cover}
+                      alt={article.title}
+                      width="320"
+                      height="145"
+                      loading="lazy"
+                      decoding="async"
+                      style={{ width: '100%', height: 145, objectFit: 'cover' }}
+                    />
+                  ) : (
+                    <div style={{ height: 84, background: 'linear-gradient(135deg, #0B1B3B, #0284C7)' }} />
+                  )}
+                  <div style={{ padding: 14 }}>
+                    <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginBottom: 6 }}>
+                      <span className="pill">{article.category}</span>
+                      <span className="pill pill-muted">{article.readMinutes} د</span>
+                    </div>
+                    <div style={{ fontWeight: 800, fontSize: '0.98rem', marginBottom: 4 }}>{article.title}</div>
+                    <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{article.summary}</div>
                   </div>
-                  <div style={{ fontWeight: 800, fontSize: '0.98rem', marginBottom: 4 }}>{article.title}</div>
-                  <div style={{ fontSize: '0.82rem', color: 'var(--text-muted)' }}>{article.summary}</div>
-                </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {showLoadMore && (
+            <div style={{ textAlign: 'center' }}>
+              <button type="button" className="btn btn-outline" onClick={handleLoadMore} disabled={loadingMore}>
+                {loadingMore ? 'جارٍ تحميل المزيد...' : 'عرض المزيد'}
               </button>
-            );
-          })}
-        </div>
+            </div>
+          )}
+        </>
       )}
 
       <Footer navigate={navigate} />

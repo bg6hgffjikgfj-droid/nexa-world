@@ -9,8 +9,6 @@ import {
   onRequestPut as articleByIdPut,
   onRequestDelete as articleByIdDelete,
 } from '../web/functions/api/articles/[id].js';
-import { onRequestPost as uploadPost } from '../web/functions/api/upload.js';
-import { onRequestGet as mediaGet } from '../web/functions/api/media/[[path]].js';
 import { onRequestGet as gamesGet } from '../web/functions/api/games/index.js';
 import {
   onRequestGet as adminGamesGet,
@@ -25,6 +23,15 @@ import {
   onRequestPut as adminGameItemByIdPut,
   onRequestDelete as adminGameItemByIdDelete,
 } from '../web/functions/api/admin/game-items/[id].js';
+import { onRequestGet as appsGet } from '../web/functions/api/apps/index.js';
+import {
+  onRequestGet as adminAppsGet,
+  onRequestPost as adminAppsPost,
+} from '../web/functions/api/admin/apps/index.js';
+import {
+  onRequestPut as adminAppByIdPut,
+  onRequestDelete as adminAppByIdDelete,
+} from '../web/functions/api/admin/apps/[id].js';
 import { errorJson } from '../web/functions/api/_utils.js';
 
 function decodeSegment(value) {
@@ -76,20 +83,6 @@ async function handleApiRequest(request, env, ctx) {
     return errorJson('طريقة الطلب غير مسموحة.', 405);
   }
 
-  // POST /api/upload
-  if (pathname === '/api/upload') {
-    if (method === 'POST') return uploadPost(baseContext);
-    return errorJson('طريقة الطلب غير مسموحة.', 405);
-  }
-
-  // GET /api/media/*
-  if (pathname.startsWith('/api/media/')) {
-    if (method !== 'GET') return errorJson('طريقة الطلب غير مسموحة.', 405);
-    const rest = pathname.slice('/api/media/'.length);
-    const parts = rest.split('/').filter(Boolean).map(decodeSegment);
-    return mediaGet({ ...baseContext, params: { path: parts } });
-  }
-
   // GET /api/games
   if (pathname === '/api/games') {
     if (method === 'GET') return gamesGet(baseContext);
@@ -129,7 +122,47 @@ async function handleApiRequest(request, env, ctx) {
     return errorJson('طريقة الطلب غير مسموحة.', 405);
   }
 
+  // GET /api/apps
+  if (pathname === '/api/apps') {
+    if (method === 'GET') return appsGet(baseContext);
+    return errorJson('طريقة الطلب غير مسموحة.', 405);
+  }
+
+  // GET, POST /api/admin/apps
+  if (pathname === '/api/admin/apps') {
+    if (method === 'GET') return adminAppsGet(baseContext);
+    if (method === 'POST') return adminAppsPost(baseContext);
+    return errorJson('طريقة الطلب غير مسموحة.', 405);
+  }
+
+  // PUT, DELETE /api/admin/apps/:id
+  if (pathname.startsWith('/api/admin/apps/')) {
+    const id = decodeSegment(pathname.slice('/api/admin/apps/'.length));
+    if (!id || id.includes('/')) return errorJson('معرّف التطبيق غير صالح.', 400);
+    const paramsContext = { ...baseContext, params: { id } };
+    if (method === 'PUT') return adminAppByIdPut(paramsContext);
+    if (method === 'DELETE') return adminAppByIdDelete(paramsContext);
+    return errorJson('طريقة الطلب غير مسموحة.', 405);
+  }
+
   return errorJson('المسار غير موجود.', 404);
+}
+
+function getStaticCacheControl(pathname) {
+  if (pathname.startsWith('/assets/')) {
+    return 'public, max-age=31536000, immutable';
+  }
+  if (pathname === '/sw.js') {
+    return 'no-cache';
+  }
+  if (
+    pathname.startsWith('/images/') ||
+    pathname.startsWith('/icons/') ||
+    pathname === '/favicon.png'
+  ) {
+    return 'public, max-age=604800, stale-while-revalidate=86400';
+  }
+  return 'public, max-age=300, stale-while-revalidate=600';
 }
 
 export default {
@@ -141,7 +174,17 @@ export default {
     }
 
     if (env.ASSETS && typeof env.ASSETS.fetch === 'function') {
-      return env.ASSETS.fetch(request);
+      const response = await env.ASSETS.fetch(request);
+      if (!response.ok || request.method.toUpperCase() !== 'GET') {
+        return response;
+      }
+      const headers = new Headers(response.headers);
+      headers.set('Cache-Control', getStaticCacheControl(url.pathname));
+      return new Response(response.body, {
+        status: response.status,
+        statusText: response.statusText,
+        headers,
+      });
     }
 
     return new Response('Assets binding (ASSETS) is not configured.', { status: 500 });

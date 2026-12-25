@@ -89,6 +89,18 @@ export default function GamePlayerPage({
 
       {phase === 'intro' && (
         <div className="card stack-sm">
+          {game.imageUrl && (
+            <img
+              src={game.imageUrl}
+              alt={game.title}
+              width="640"
+              height="220"
+              loading="lazy"
+              decoding="async"
+              style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 12 }}
+              onError={(e) => { e.currentTarget.style.display = 'none'; }}
+            />
+          )}
           <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
             <span className="pill">{game.skillTag}</span>
             {bestLabel && <span className="pill pill-gold">{bestLabel}</span>}
