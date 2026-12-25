@@ -10,3 +10,9 @@ directory = "./web/dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
 run_worker_first = ["/api/*"]
+
+[[d1_databases]]
+binding = "DB"
+database_name = "nexa-world-db"
+database_id = "f15bd388-235b-4d10-a5a4-f728b440567e"
+
