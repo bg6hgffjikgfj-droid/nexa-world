@@ -1,5 +1,5 @@
-import articlesData from '../../../src/data/articles.json' with { type: 'json' };
-import gamesData from '../../../src/data/games.json' with { type: 'json' };
+import articlesData from '../../../src/data/articles.json'
+import gamesData from '../../../src/data/games.json' 
 import { errorJson, estimateReadMinutes, json, requireAdmin, sanitizeImageUrl } from '../_utils.js';
 import { isNoSuchColumnError, isNoSuchTableError, VALID_DIFFICULTIES } from '../_gameUtils.js';
 
