@@ -34,6 +34,7 @@ import {
   onRequestDelete as adminAppByIdDelete,
 } from '../web/functions/api/admin/apps/[id].js';
 import { errorJson } from '../web/functions/api/_utils.js';
+import { handleArticleSsr, handleRobotsTxt, handleSitemapXml } from './seo.js';
 
 function decodeSegment(value) {
   try {
@@ -176,8 +177,30 @@ export default {
   async fetch(request, env, ctx) {
     const url = new URL(request.url);
 
+    const method = request.method.toUpperCase();
+
     if (url.pathname === '/api' || url.pathname.startsWith('/api/')) {
       return handleApiRequest(request, env, ctx);
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && url.pathname === '/robots.txt') {
+      return handleRobotsTxt(request);
+    }
+
+    if ((method === 'GET' || method === 'HEAD') && url.pathname === '/sitemap.xml') {
+      return handleSitemapXml(request, env);
+    }
+
+    if (
+      (method === 'GET' || method === 'HEAD') &&
+      url.pathname.startsWith('/article/') &&
+      url.searchParams.get('app') !== '1'
+    ) {
+      const rawSegment = url.pathname.slice('/article/'.length).replace(/\/+$/, '');
+      if (rawSegment && !rawSegment.includes('/')) {
+        const ssrResponse = await handleArticleSsr(request, env, decodeSegment(rawSegment));
+        if (ssrResponse) return ssrResponse;
+      }
     }
 
     if (env.ASSETS && typeof env.ASSETS.fetch === 'function') {
