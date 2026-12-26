@@ -442,8 +442,16 @@ export default function App() {
       );
     }
     if (path.startsWith('/article/')) {
-      const id = decodeURIComponent(path.replace('/article/', ''));
-      return <ArticleReaderPage key={id} articleId={id} allArticles={allArticles} navigate={navigate} goBack={goBack} />;
+      const rawId = path.slice('/article/'.length).replace(/\/+$/, '');
+      let id = rawId;
+      try {
+        id = decodeURIComponent(rawId);
+      } catch {
+        // keep raw segment
+      }
+      if (id) {
+        return <ArticleReaderPage key={id} articleId={id} allArticles={allArticles} navigate={navigate} goBack={goBack} />;
+      }
     }
     if (path === '/achievements') {
       return <AchievementsPage state={state} goBack={goBack} />;

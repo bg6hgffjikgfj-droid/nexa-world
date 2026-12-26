@@ -16,7 +16,12 @@ export async function onRequestGet({ params, request, env }) {
   const id = String(params.id || '').trim();
   if (!id) return errorJson('معرّف المقال مفقود.', 400);
 
-  const row = await env.DB.prepare(`SELECT * FROM articles WHERE id = ?`).bind(id).first();
+  let row;
+  try {
+    row = await env.DB.prepare(`SELECT * FROM articles WHERE id = ?`).bind(id).first();
+  } catch {
+    return errorJson('تعذر قراءة المقال من قاعدة البيانات.', 500);
+  }
   if (!row) return errorJson('المقال غير موجود.', 404);
 
   if (row.status !== 'published') {
