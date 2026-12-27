@@ -1,11 +1,12 @@
-const CACHE_NAME = 'nexa-world-cache-v3';
+const CACHE_NAME = 'nexa-world-cache-v4';
+const BASE = new URL('./', self.location.href).pathname;
 const CORE_ASSETS = [
-  '/',
-  '/index.html',
-  '/offline.html',
-  '/manifest.json',
-  '/favicon.png',
-  '/icons/icon-192.png',
+  `${BASE}`,
+  `${BASE}index.html`,
+  `${BASE}offline.html`,
+  `${BASE}manifest.json`,
+  `${BASE}favicon.png`,
+  `${BASE}icons/icon-192.png`,
 ];
 
 self.addEventListener('install', (event) => {
@@ -29,8 +30,8 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API responses, uploaded media proxies, or the admin dashboard shell
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/admin')) {
+  // Never cache API responses or the admin dashboard shell
+  if (url.pathname.startsWith(`${BASE}api/`) || url.pathname.startsWith(`${BASE}admin`)) {
     return;
   }
 
@@ -39,10 +40,10 @@ self.addEventListener('fetch', (event) => {
       fetch(request)
         .then((response) => {
           const copy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put('/', copy));
+          caches.open(CACHE_NAME).then((cache) => cache.put(BASE, copy));
           return response;
         })
-        .catch(() => caches.match('/index.html').then((cached) => cached || caches.match('/offline.html')))
+        .catch(() => caches.match(`${BASE}index.html`).then((cached) => cached || caches.match(`${BASE}offline.html`)))
     );
     return;
   }

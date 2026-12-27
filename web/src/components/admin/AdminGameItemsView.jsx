@@ -75,8 +75,8 @@ export default function AdminGameItemsView({
           <div style={{ fontWeight: 800, fontSize: '1.05rem' }}>{gameTarget.title}</div>
           <div style={{ fontSize: '0.8rem', color: 'var(--text-muted)' }}>
             {gameTarget.isCustom
-              ? `لعبة مخصصة • ${items.length} عنصر في D1`
-              : `مدمج: ${gameTarget.bundledCount || 0} • مضاف في D1: ${items.length}`}
+              ? `لعبة مخصصة • ${items.length} عنصر في Firestore`
+              : `مدمج: ${gameTarget.bundledCount || 0} • مضاف في Firestore: ${items.length}`}
           </div>
         </div>
         <button type="button" className="chip" onClick={mode === 'form' ? () => { setMode('list'); setEditing(null); } : onBack}>
@@ -117,7 +117,7 @@ export default function AdminGameItemsView({
 
           {filtered.length === 0 ? (
             <div className="card" style={{ textAlign: 'center', color: 'var(--text-muted)' }}>
-              لا توجد عناصر مضافة في D1 لهذا الفلتر بعد.
+              لا توجد عناصر مضافة في Firestore لهذا الفلتر بعد.
             </div>
           ) : (
             <div className="stack-sm">

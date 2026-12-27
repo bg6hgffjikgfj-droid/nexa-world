@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import Footer from '../components/Footer';
 import { IconApps, IconDownload } from '../components/Icons';
 import { NetworkError, PageLoader } from '../components/NetworkState';
+import { publicAsset } from '../utils/assetUrl';
 
 function getSafeHref(url) {
   const raw = String(url || '').trim();
@@ -18,7 +19,7 @@ function getSafeHref(url) {
 function getSafeImageSrc(url) {
   const raw = String(url || '').trim();
   if (!raw) return '';
-  if (raw.startsWith('/images/')) return raw;
+  if (raw.startsWith('/images/')) return publicAsset(raw);
   return getSafeHref(raw);
 }
 

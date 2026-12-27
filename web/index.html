@@ -17,11 +17,27 @@
     <meta property="og:type" content="website" />
     <meta property="og:locale" content="ar_AR" />
     <meta property="og:site_name" content="Nexa World" />
-    <meta property="og:image" content="/images/hero-banner.jpg" />
+    <meta property="og:image" content="%BASE_URL%images/hero-banner.jpg" />
 
-    <link rel="icon" type="image/png" href="/favicon.png" />
-    <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
-    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/png" href="%BASE_URL%favicon.png" />
+    <link rel="apple-touch-icon" href="%BASE_URL%icons/apple-touch-icon.png" />
+    <link rel="manifest" href="%BASE_URL%manifest.json" />
+
+    <script>
+      // Restore clean URL redirected by public/404.html on GitHub Pages
+      (function (l) {
+        if (l.search && l.search[1] === '/') {
+          var decoded = l.search
+            .slice(1)
+            .split('&')
+            .map(function (s) {
+              return s.replace(/~and~/g, '&');
+            })
+            .join('?');
+          window.history.replaceState(null, null, l.pathname.slice(0, -1) + decoded + l.hash);
+        }
+      })(window.location);
+    </script>
 
     <!-- HilltopAds verification meta here -->
     <meta name="d569a3975a1570e5eba7e572b712af8ec1a475c4" content="d569a3975a1570e5eba7e572b712af8ec1a475c4" />

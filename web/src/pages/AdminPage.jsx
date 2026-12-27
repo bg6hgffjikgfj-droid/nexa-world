@@ -1,5 +1,6 @@
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { IconBack } from '../components/Icons';
+import { PageLoader } from '../components/NetworkState';
 import AdminGamesTab from '../components/admin/AdminGamesTab';
 import AdminAppsTab from '../components/admin/AdminAppsTab';
 import {
@@ -8,10 +9,12 @@ import {
   fetchAdminArticles,
   fetchArticleById,
   loginAdmin,
+  logoutAdmin,
   seedEmbeddedData,
   updateArticle,
 } from '../utils/api';
 import { ARTICLE_CATEGORIES } from '../utils/articleCategories';
+import { publicAsset } from '../utils/assetUrl';
 
 const EMPTY_FORM = {
   id: null,
@@ -24,14 +27,22 @@ const EMPTY_FORM = {
   imageKey: '',
 };
 
-export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsChanged, navigate, goBack }) {
-  // Token lives strictly in React memory — never stored in localStorage or sessionStorage
-  const [token, setToken] = useState('');
+export default function AdminPage({
+  currentUser = null,
+  authReady = true,
+  isAdmin = false,
+  onArticlesChanged,
+  onGamesChanged,
+  onAppsChanged,
+  navigate,
+  goBack,
+}) {
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [authError, setAuthError] = useState('');
   const [authLoading, setAuthLoading] = useState(false);
 
-  const [activeTab, setActiveTab] = useState('articles'); // 'articles' | 'games'
+  const [activeTab, setActiveTab] = useState('articles'); // 'apps' | 'articles' | 'games'
   const [articles, setArticles] = useState([]);
   const [loadingList, setLoadingList] = useState(false);
   const [statusFilter, setStatusFilter] = useState('all');
@@ -50,8 +61,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
   }, []);
 
   const handleUnauthorized = useCallback((err) => {
-    if (err?.status === 401) {
-      setToken('');
+    if (err?.status === 401 || err?.status === 403) {
       setMode('list');
       setAuthError(err.message || 'انتهت الجلسة، يرجى تسجيل الدخول مجدداً.');
       return true;
@@ -59,36 +69,45 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     return false;
   }, []);
 
-  const loadList = useCallback(
-    async (activeToken) => {
-      setLoadingList(true);
-      try {
-        const list = await fetchAdminArticles(activeToken);
-        setArticles(list);
-      } catch (err) {
-        if (!handleUnauthorized(err)) {
-          showToast('error', err.message);
-        }
-      } finally {
-        setLoadingList(false);
+  const loadList = useCallback(async () => {
+    setLoadingList(true);
+    try {
+      const list = await fetchAdminArticles();
+      setArticles(list);
+    } catch (err) {
+      if (!handleUnauthorized(err)) {
+        showToast('error', err.message);
       }
-    },
-    [handleUnauthorized]
-  );
+    } finally {
+      setLoadingList(false);
+    }
+  }, [handleUnauthorized, showToast]);
+
+  useEffect(() => {
+    if (authReady && isAdmin) {
+      loadList();
+    } else if (authReady && !isAdmin) {
+      setArticles([]);
+      setMode('list');
+    }
+  }, [authReady, isAdmin, loadList]);
 
   const handleLogin = async (e) => {
     e.preventDefault();
     setAuthError('');
-    if (!password.trim()) {
+    if (!email.trim()) {
+      setAuthError('يرجى إدخال البريد الإلكتروني للمدير.');
+      return;
+    }
+    if (!password) {
       setAuthError('يرجى إدخال كلمة سر المدير.');
       return;
     }
     setAuthLoading(true);
     try {
-      const issued = await loginAdmin(password);
-      setToken(issued);
+      await loginAdmin(email, password);
       setPassword('');
-      await loadList(issued);
+      setBannerMsg({ type: '', text: '' });
     } catch (err) {
       setAuthError(err.message);
     } finally {
@@ -96,14 +115,19 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     }
   };
 
-  const handleLogout = () => {
-    setToken('');
-    setArticles([]);
-    setMode('list');
-    setForm(EMPTY_FORM);
-    setPreviewError(false);
-    setSeedResult(null);
-    setBannerMsg({ type: '', text: '' });
+  const handleLogout = async () => {
+    try {
+      await logoutAdmin();
+      setArticles([]);
+      setMode('list');
+      setForm(EMPTY_FORM);
+      setPreviewError(false);
+      setSeedResult(null);
+      setBannerMsg({ type: '', text: '' });
+      setAuthError('');
+    } catch (err) {
+      showToast('error', err.message);
+    }
   };
 
   const openNewForm = () => {
@@ -129,7 +153,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     setMode('form');
     if (!article.body) {
       try {
-        const full = await fetchArticleById(article.id, token);
+        const full = await fetchArticleById(article.id);
         setForm((prev) => (prev.id === full.id ? { ...prev, body: full.body || '' } : prev));
       } catch (err) {
         if (!handleUnauthorized(err)) {
@@ -174,15 +198,15 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
       };
 
       if (form.id) {
-        await updateArticle(token, form.id, payload);
-        showToast('success', 'تم تحديث المقال وحفظ التغييرات بنجاح.');
+        await updateArticle(null, form.id, payload);
+        showToast('success', 'تم تحديث المقال وحفظ التغييرات بنجاح في Firestore.');
       } else {
-        await createArticle(token, payload);
-        showToast('success', payload.status === 'published' ? 'تم نشر المقال الجديد بنجاح.' : 'تم حفظ المقال كمسودة بنجاح.');
+        await createArticle(null, payload);
+        showToast('success', payload.status === 'published' ? 'تم نشر المقال الجديد بنجاح في Firestore.' : 'تم حفظ المقال كمسودة بنجاح.');
       }
 
       setPreviewError(false);
-      await loadList(token);
+      await loadList();
       if (typeof onArticlesChanged === 'function') await onArticlesChanged();
       setMode('list');
     } catch (err) {
@@ -198,10 +222,10 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     if (!deleteTarget) return;
     setSaving(true);
     try {
-      await deleteArticle(token, deleteTarget.id);
+      await deleteArticle(null, deleteTarget.id);
       setDeleteTarget(null);
-      showToast('success', 'تم حذف المقال نهائياً.');
-      await loadList(token);
+      showToast('success', 'تم حذف المقال نهائياً من Firestore.');
+      await loadList();
       if (typeof onArticlesChanged === 'function') await onArticlesChanged();
     } catch (err) {
       setDeleteTarget(null);
@@ -217,13 +241,13 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     setSeeding(true);
     setBannerMsg({ type: '', text: '' });
     try {
-      const res = await seedEmbeddedData(token);
+      const res = await seedEmbeddedData();
       setSeedResult(res);
       showToast(
         'success',
-        `تم ترحيل البيانات بنجاح: ${res.articles} مقالاً، ${res.games} ألعاب، ${res.game_items} عنصر لعبة.`
+        `تم ترحيل البيانات بنجاح إلى Firestore: ${res.articles} مقالاً، ${res.games} ألعاب، ${res.game_items} عنصر لعبة.`
       );
-      await loadList(token);
+      await loadList();
       if (typeof onArticlesChanged === 'function') await onArticlesChanged();
       if (typeof onGamesChanged === 'function') await onGamesChanged();
     } catch (err) {
@@ -235,37 +259,72 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
     }
   };
 
-  // --- LOGIN VIEW ---
-  if (!token) {
+  // --- AUTH LOADING VIEW ---
+  if (!authReady) {
     return (
       <div className="stack" style={{ maxWidth: 460, margin: '0 auto' }}>
         <div className="sub-bar">
           <button type="button" className="icon-btn" onClick={goBack} aria-label="رجوع">
             <IconBack />
           </button>
-          <h1>لوحة التحكم</h1>
+          <h1>دخول الإدارة</h1>
+        </div>
+        <PageLoader label="جارٍ التحقق من حالة الدخول..." />
+      </div>
+    );
+  }
+
+  // --- LOGIN VIEW (Email & Password only — no visitor sign-up) ---
+  if (!isAdmin) {
+    return (
+      <div className="stack" style={{ maxWidth: 460, margin: '0 auto' }}>
+        <div className="sub-bar">
+          <button type="button" className="icon-btn" onClick={goBack} aria-label="رجوع">
+            <IconBack />
+          </button>
+          <h1>دخول الإدارة</h1>
         </div>
 
         <form className="card stack-sm" onSubmit={handleLogin}>
           <div style={{ textAlign: 'center', marginBottom: 8 }}>
-            <img src="/icons/icon-192.png" alt="شعار Nexa World" width="52" height="52" loading="lazy" decoding="async" style={{ margin: '0 auto 8px', borderRadius: 14 }} />
-            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>دخول المدير</h2>
+            <img src={publicAsset('/icons/icon-192.png')} alt="شعار Nexa World" width="52" height="52" loading="lazy" decoding="async" style={{ margin: '0 auto 8px', borderRadius: 14 }} />
+            <h2 style={{ margin: 0, fontSize: '1.2rem' }}>تسجيل دخول المدير</h2>
             <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--text-muted)' }}>
-              يتم التحقق من كلمة السر بأمان على خادم Cloudflare Functions عبر المتغير ADMIN_PASSWORD.
+              الدخول متاح لحساب الإدارة المعتمد فقط عبر Firebase Authentication.
             </p>
           </div>
 
-          <label htmlFor="admin-password" style={{ fontWeight: 700, fontSize: '0.9rem' }}>كلمة سر المدير</label>
-          <input
-            id="admin-password"
-            type="password"
-            className="input"
-            placeholder="أدخل كلمة السر"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-            disabled={authLoading}
-          />
+          <div>
+            <label htmlFor="admin-email" className="form-label">البريد الإلكتروني</label>
+            <input
+              id="admin-email"
+              type="email"
+              className="input"
+              dir="ltr"
+              placeholder="name@example.com"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              autoComplete="email"
+              disabled={authLoading}
+              required
+            />
+          </div>
+
+          <div>
+            <label htmlFor="admin-password" className="form-label">كلمة السر</label>
+            <input
+              id="admin-password"
+              type="password"
+              className="input"
+              dir="ltr"
+              placeholder="أدخل كلمة السر"
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              autoComplete="current-password"
+              disabled={authLoading}
+              required
+            />
+          </div>
 
           {authError && (
             <div className="admin-alert error" role="alert">
@@ -274,7 +333,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
           )}
 
           <button type="submit" className="btn btn-gold btn-block" disabled={authLoading}>
-            {authLoading ? 'جارٍ التحقق...' : 'دخول إلى لوحة التحكم'}
+            {authLoading ? 'جارٍ تسجيل الدخول...' : 'تسجيل الدخول'}
           </button>
         </form>
       </div>
@@ -312,9 +371,16 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
                   : 'إضافة مقال جديد'
                 : 'إدارة المقالات'}
         </h1>
-        <button type="button" className="chip" onClick={handleLogout}>
-          خروج
-        </button>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 8, flexWrap: 'wrap' }}>
+          {currentUser?.email && (
+            <span className="pill pill-muted" dir="ltr" style={{ fontSize: '0.72rem' }}>
+              {currentUser.email}
+            </span>
+          )}
+          <button type="button" className="chip admin-delete-chip" onClick={handleLogout}>
+            تسجيل خروج
+          </button>
+        </div>
       </div>
 
       <div className="admin-tab-bar" role="tablist" aria-label="أقسام لوحة التحكم">
@@ -365,12 +431,12 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
         </div>
       )}
 
-      {/* Temporary migration action to copy bundled articles & games into D1 safely */}
+      {/* Migration action to copy bundled articles & games into Cloud Firestore safely */}
       <div className="card" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: 12 }}>
         <div style={{ flex: '1 1 200px', minWidth: 0 }}>
-          <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>ترحيل مؤقت إلى D1</div>
+          <div style={{ fontWeight: 700, fontSize: '0.9rem' }}>ترحيل البيانات الحالية إلى Cloud Firestore</div>
           <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>
-            ينسخ المقالات والألعاب المدمجة إلى القاعدة باستخدام INSERT OR REPLACE دون حذف الملفات المدمجة.
+            ينقل المقالات الـ 43 والألعاب الـ 8 وعناصرها الـ 86 إلى مجموعات Firestore بنفس المعرّفات دون تكرار عند إعادة التشغيل.
           </div>
           {seedResult && (
             <div style={{ fontSize: '0.78rem', color: 'var(--success)', marginTop: 4, fontWeight: 700 }}>
@@ -384,13 +450,13 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
           onClick={handleSeedEmbedded}
           disabled={seeding || saving}
         >
-          {seeding ? 'جارٍ الترحيل...' : 'ترحيل المقالات والألعاب إلى القاعدة'}
+          {seeding ? 'جارٍ الترحيل...' : 'ترحيل المقالات والألعاب إلى Firestore'}
         </button>
       </div>
 
       {activeTab === 'apps' && (
         <AdminAppsTab
-          token={token}
+          token=""
           onAppsChanged={onAppsChanged}
           onUnauthorized={handleUnauthorized}
           onToast={showToast}
@@ -400,7 +466,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
 
       {activeTab === 'games' && (
         <AdminGamesTab
-          token={token}
+          token=""
           onGamesChanged={onGamesChanged}
           onUnauthorized={handleUnauthorized}
           onToast={showToast}
@@ -414,7 +480,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
             <button type="button" className="btn btn-gold" style={{ flex: 2 }} onClick={openNewForm}>
               + إضافة مقال جديد
             </button>
-            <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={() => loadList(token)} disabled={loadingList}>
+            <button type="button" className="btn btn-outline" style={{ flex: 1 }} onClick={loadList} disabled={loadingList}>
               {loadingList ? 'تحديث...' : 'تحديث'}
             </button>
           </div>
@@ -422,7 +488,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
           <div className="grid-stats" style={{ gridTemplateColumns: 'repeat(3, minmax(0, 1fr))' }}>
             <div className="card" style={{ textAlign: 'center', padding: 12 }}>
               <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--cyan)' }}>{articles.length}</div>
-              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>إجمالي D1</div>
+              <div style={{ fontSize: '0.76rem', color: 'var(--text-muted)' }}>إجمالي Firestore</div>
             </div>
             <div className="card" style={{ textAlign: 'center', padding: 12 }}>
               <div style={{ fontSize: '1.35rem', fontWeight: 800, color: 'var(--success)' }}>{publishedCount}</div>
@@ -447,7 +513,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
           </div>
 
           <p style={{ margin: 0, fontSize: '0.8rem', color: 'var(--text-muted)' }}>
-            المقالات الـ 43 المدمجة تبقى ظاهرة تلقائياً للزوار كما هي، والمقالات المضافة هنا تُحفظ في Cloudflare D1 وتظهر معها فور النشر.
+            تُحفظ جميع المقالات في مجموعة <strong>articles</strong> داخل Cloud Firestore، ويظهر أي تعديل أو إضافة أو حذف مباشرة للزوار.
           </p>
 
           {loadingList ? (
@@ -462,7 +528,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
               {visibleArticles.map((art) => (
                 <div key={art.id} className="card admin-article-row">
                   {art.imageUrl ? (
-                    <img src={art.imageUrl} alt={art.title} width="78" height="78" loading="lazy" decoding="async" className="admin-thumb" />
+                    <img src={publicAsset(art.imageUrl)} alt={art.title} width="78" height="78" loading="lazy" decoding="async" className="admin-thumb" />
                   ) : (
                     <div className="admin-thumb admin-thumb-placeholder">صورة</div>
                   )}
@@ -549,7 +615,7 @@ export default function AdminPage({ onArticlesChanged, onGamesChanged, onAppsCha
 
             {activePreview && !previewError && (
               <img
-                src={activePreview}
+                src={publicAsset(activePreview)}
                 alt="معاينة صورة المقال"
                 width="360"
                 height="200"

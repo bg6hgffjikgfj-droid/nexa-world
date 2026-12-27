@@ -1,6 +1,7 @@
 import quizzesData from '../data/quizzes.json';
 import sectionsAndFacts from '../data/sectionsAndFacts.json';
 import { ARTICLE_CATEGORIES } from './articleCategories';
+import { publicAsset } from './assetUrl';
 import { todayIsoDate } from './progress';
 
 export const allQuizzes = [...quizzesData.quickQuizzes, ...quizzesData.standaloneQuizzes];
@@ -55,9 +56,12 @@ export function getRelatedArticles(article, limit = 3, pool = []) {
 }
 
 export function getArticleCoverImage(imageKey, imageUrl = '') {
-  if (imageUrl && typeof imageUrl === 'string' && imageUrl.trim()) return imageUrl.trim();
-  if (imageKey === 'science') return '/images/articles-science.jpg';
-  if (imageKey === 'tech_ai') return '/images/articles-ai-tech.jpg';
+  if (imageUrl && typeof imageUrl === 'string' && imageUrl.trim()) {
+    const trimmed = imageUrl.trim();
+    return trimmed.startsWith('/images/') ? publicAsset(trimmed) : trimmed;
+  }
+  if (imageKey === 'science') return publicAsset('/images/articles-science.jpg');
+  if (imageKey === 'tech_ai') return publicAsset('/images/articles-ai-tech.jpg');
   return null;
 }
 

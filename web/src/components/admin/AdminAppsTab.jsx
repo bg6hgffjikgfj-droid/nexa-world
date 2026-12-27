@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { createApp, deleteApp, fetchAdminApps, updateApp } from '../../utils/appsApi';
+import { publicAsset } from '../../utils/assetUrl';
 
 const SUGGESTED_CATEGORIES = [
   'تطبيقات تعليمية',
@@ -221,7 +222,7 @@ export default function AdminAppsTab({ token, onAppsChanged, onUnauthorized, onT
           </div>
           {trimmedImg && !imagePreviewError && (
             <img
-              src={trimmedImg}
+              src={publicAsset(trimmedImg)}
               alt="معاينة صورة التطبيق"
               width="360"
               height="200"
@@ -346,7 +347,7 @@ export default function AdminAppsTab({ token, onAppsChanged, onUnauthorized, onT
             <div key={app.id} className="card admin-article-row">
               {app.imageUrl ? (
                 <img
-                  src={app.imageUrl}
+                  src={publicAsset(app.imageUrl)}
                   alt={app.name}
                   width="78"
                   height="78"

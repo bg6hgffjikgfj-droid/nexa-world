@@ -4,6 +4,7 @@ import { NetworkError, PageLoader } from '../components/NetworkState';
 import { getGameBestLabel } from '../utils/dataHelpers';
 import { TEMPLATE_BY_ID } from '../utils/gameTemplates';
 import { triggerSectionDirectLink } from '../utils/directLink';
+import { publicAsset } from '../utils/assetUrl';
 
 const FILTERS = ['الكل', 'ألعاب الذكاء والتركيز', 'ألعاب الكلمات والألغاز'];
 
@@ -65,7 +66,7 @@ export default function GamesPage({
             >
               {game.imageUrl && (
                 <img
-                  src={game.imageUrl}
+                  src={publicAsset(game.imageUrl)}
                   alt={game.title}
                   width="320"
                   height="140"

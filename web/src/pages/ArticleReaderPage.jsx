@@ -3,6 +3,7 @@ import { IconBack, IconShare } from '../components/Icons';
 import { NetworkError, PageLoader } from '../components/NetworkState';
 import { fetchArticleById } from '../utils/api';
 import { getArticleById, getArticleCoverImage, getQuizById, getRelatedArticles } from '../utils/dataHelpers';
+import { withBasePath } from '../utils/assetUrl';
 
 function needsFullBodyFetch(art) {
   if (!art) return false;
@@ -15,7 +16,7 @@ function needsFullBodyFetch(art) {
 }
 
 function getArticleFullUrl(articleId) {
-  return `${window.location.origin}/article/${encodeURIComponent(articleId)}`;
+  return `${window.location.origin}${withBasePath(`/article/${encodeURIComponent(articleId)}`)}`;
 }
 
 async function copyTextFallback(text) {

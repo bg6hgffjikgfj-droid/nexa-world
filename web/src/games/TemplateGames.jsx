@@ -17,7 +17,7 @@ function EmptyPoolCard({ title }) {
     <div className="card stack-sm" style={{ textAlign: 'center' }}>
       <h2 style={{ margin: 0 }}>{title || 'لا يوجد محتوى كافٍ بعد'}</h2>
       <p style={{ margin: 0, color: 'var(--text-muted)' }}>
-        أضف عناصر لهذه اللعبة من لوحة التحكم <strong>/admin</strong> لتصبح جاهزة للعب فوراً.
+        لا توجد عناصر متاحة لهذه اللعبة حالياً. يرجى المحاولة لاحقاً.
       </p>
     </div>
   );

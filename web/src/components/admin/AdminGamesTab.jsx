@@ -6,6 +6,7 @@ import {
   fetchAdminGamesData,
   updateCustomGame,
 } from '../../utils/gamesApi';
+import { publicAsset } from '../../utils/assetUrl';
 import {
   BUILTIN_MANAGEABLE_GAMES,
   GAME_CATEGORIES,
@@ -291,7 +292,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
           </div>
           {gameForm.imageUrl.trim() && !imagePreviewError && (
             <img
-              src={gameForm.imageUrl.trim()}
+              src={publicAsset(gameForm.imageUrl.trim())}
               alt="معاينة صورة اللعبة"
               width="360"
               height="200"
@@ -375,7 +376,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
                 <div>
                   <div style={{ fontWeight: 800 }}>{g.title}</div>
                   <div style={{ fontSize: '0.78rem', color: 'var(--text-muted)' }}>
-                    {g.itemLabel} • في D1: {remoteCount}
+                    {g.itemLabel} • في Firestore: {remoteCount}
                   </div>
                 </div>
                 <button
@@ -416,7 +417,7 @@ export default function AdminGamesTab({ token, onGamesChanged, onUnauthorized, o
                 <div style={{ display: 'flex', gap: 10, alignItems: 'flex-start' }}>
                   {g.imageUrl && (
                     <img
-                      src={g.imageUrl}
+                      src={publicAsset(g.imageUrl)}
                       alt={g.title}
                       width="78"
                       height="78"

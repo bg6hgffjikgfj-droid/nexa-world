@@ -4,6 +4,7 @@ import { IconBack } from '../components/Icons';
 import { NetworkError, PageLoader } from '../components/NetworkState';
 import { getGameBestLabel } from '../utils/dataHelpers';
 import { triggerSectionDirectLink } from '../utils/directLink';
+import { publicAsset } from '../utils/assetUrl';
 import { ColorFocusGame, MemoryMatchGame, MentalMathGame, SequenceMemoryGame } from '../games/BrainGames';
 import { OddOneOutGame, QuickWitGame, RiddlesGame, WordScrambleGame } from '../games/WordLogicGames';
 import {
@@ -142,7 +143,7 @@ export default function GamePlayerPage({
         <div className="card stack-sm">
           {game.imageUrl && (
             <img
-              src={game.imageUrl}
+              src={publicAsset(game.imageUrl)}
               alt={game.title}
               width="640"
               height="220"

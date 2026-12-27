@@ -13,11 +13,14 @@ import {
   IconTrophy,
 } from './components/Icons';
 import { PageLoader } from './components/NetworkState';
+import { onAuthStateChanged, signOut } from 'firebase/auth';
+import { auth, isAdminUser } from './firebase';
 import HomePage from './pages/HomePage';
-import { fetchPublishedArticles } from './utils/api';
-import { fetchPublicGameItems, fetchPublicGamesData } from './utils/gamesApi';
-import { fetchPublicApps } from './utils/appsApi';
+import { logoutAdmin, subscribePublishedArticles } from './utils/api';
+import { fetchPublicGameItems, subscribePublicGames } from './utils/gamesApi';
+import { subscribePublicApps } from './utils/appsApi';
 import { applyGameCompletion, applyQuizCompletion, applySeenGameItems, loadState, resetState, saveState } from './utils/storage';
+import { publicAsset, stripBasePath, withBasePath } from './utils/assetUrl';
 
 // Route-level code splitting so Home never downloads games, quizzes, apps, or admin bundles
 const AppsPage = lazy(() => import('./pages/AppsPage'));
@@ -52,12 +55,8 @@ const FONT_SCALES = {
   XLARGE: 1.24,
 };
 
-const ARTICLES_PAGE_SIZE = 12;
-const APPS_PAGE_SIZE = 12;
-const GAMES_PAGE_SIZE = 20;
-
 function getCurrentPath() {
-  return window.location.pathname || '/';
+  return stripBasePath(window.location.pathname || '/');
 }
 
 export default function App() {
@@ -67,82 +66,62 @@ export default function App() {
   const [gamesFilter, setGamesFilter] = useState('الكل');
   const [installPrompt, setInstallPrompt] = useState(null);
 
-  // Remote articles state (paginated, metadata only)
+  // Firebase Auth state (email/password admin only; visitors browse without sign-in)
+  const [currentUser, setCurrentUser] = useState(null);
+  const [authReady, setAuthReady] = useState(false);
+  const isAdmin = isAdminUser(currentUser);
+
+  // Real-time Firestore articles state
   const [remoteArticles, setRemoteArticles] = useState([]);
-  const [articlesOffset, setArticlesOffset] = useState(0);
-  const [articlesHasMore, setArticlesHasMore] = useState(false);
   const [articlesError, setArticlesError] = useState('');
   const [articlesLoading, setArticlesLoading] = useState(true);
-  const [articlesLoadingMore, setArticlesLoadingMore] = useState(false);
+  const [articlesRetryTick, setArticlesRetryTick] = useState(0);
 
-  // Remote games state (D1 only — fetched on demand for routes displaying games)
+  // Real-time Firestore games state
   const [remoteGames, setRemoteGames] = useState([]);
   const [remoteGameItems, setRemoteGameItems] = useState({});
   const [gameItemsLoadingByKey, setGameItemsLoadingByKey] = useState({});
   const [gameItemsErrorByKey, setGameItemsErrorByKey] = useState({});
   const [gamesError, setGamesError] = useState('');
-  const [gamesLoading, setGamesLoading] = useState(false);
-  const gamesLoadedRef = useRef(false);
+  const [gamesLoading, setGamesLoading] = useState(true);
+  const [gamesRetryTick, setGamesRetryTick] = useState(0);
   const gameItemsLoadedRef = useRef(new Set());
 
-  // Remote apps state (fetched lazily ONLY when opening /apps or after admin change)
+  // Real-time Firestore apps state
   const [remoteApps, setRemoteApps] = useState([]);
-  const [appsOffset, setAppsOffset] = useState(0);
-  const [appsHasMore, setAppsHasMore] = useState(false);
   const [appsError, setAppsError] = useState('');
-  const [appsLoading, setAppsLoading] = useState(false);
-  const [appsLoadingMore, setAppsLoadingMore] = useState(false);
-  const appsLoadedRef = useRef(false);
+  const [appsLoading, setAppsLoading] = useState(true);
+  const [appsRetryTick, setAppsRetryTick] = useState(0);
 
-  const refreshRemoteArticles = useCallback(async () => {
-    setArticlesLoading(true);
-    setArticlesError('');
-    try {
-      const list = await fetchPublishedArticles({ limit: ARTICLES_PAGE_SIZE, offset: 0, throwOnError: true });
-      setRemoteArticles(list);
-      setArticlesOffset(list.length);
-      setArticlesHasMore(list.length === ARTICLES_PAGE_SIZE);
-    } catch (err) {
-      setArticlesError(err.message);
-    } finally {
-      setArticlesLoading(false);
-    }
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (user) => {
+      if (user && !isAdminUser(user)) {
+        // Reject any account other than the sole authorized admin email
+        signOut(auth).catch(() => {});
+        setCurrentUser(null);
+      } else {
+        setCurrentUser(user || null);
+      }
+      setAuthReady(true);
+    });
+    return () => unsub();
   }, []);
 
-  const loadMoreRemoteArticles = useCallback(async () => {
-    if (articlesLoadingMore || !articlesHasMore) return;
-    setArticlesLoadingMore(true);
-    setArticlesError('');
-    try {
-      const batch = await fetchPublishedArticles({ limit: ARTICLES_PAGE_SIZE, offset: articlesOffset, throwOnError: true });
-      setRemoteArticles((prev) => {
-        const seen = new Set(prev.map((a) => a.id));
-        return [...prev, ...batch.filter((a) => a && a.id && !seen.has(a.id))];
-      });
-      setArticlesOffset((prev) => prev + batch.length);
-      setArticlesHasMore(batch.length === ARTICLES_PAGE_SIZE);
-    } catch (err) {
-      setArticlesError(err.message);
-    } finally {
-      setArticlesLoadingMore(false);
-    }
-  }, [articlesHasMore, articlesLoadingMore, articlesOffset]);
-
-  const refreshRemoteGames = useCallback(async () => {
-    setGamesLoading(true);
-    setGamesError('');
-    try {
-      const data = await fetchPublicGamesData({ limit: GAMES_PAGE_SIZE, offset: 0, throwOnError: true });
-      setRemoteGames(data.games);
-      setRemoteGameItems((prev) => ({ ...prev, ...data.itemsByGame }));
-      gamesLoadedRef.current = true;
-      gameItemsLoadedRef.current.clear();
-    } catch (err) {
-      setGamesError(err.message);
-    } finally {
-      setGamesLoading(false);
-    }
+  const refreshRemoteArticles = useCallback(() => {
+    setArticlesRetryTick((t) => t + 1);
   }, []);
+
+  const refreshRemoteGames = useCallback(() => {
+    gameItemsLoadedRef.current.clear();
+    setGamesRetryTick((t) => t + 1);
+  }, []);
+
+  const refreshRemoteApps = useCallback(() => {
+    setAppsRetryTick((t) => t + 1);
+  }, []);
+
+  const loadMoreRemoteArticles = useCallback(() => {}, []);
+  const loadMoreRemoteApps = useCallback(() => {}, []);
 
   const ensureGameItemsLoaded = useCallback(async (gameKey, force = false) => {
     const key = String(gameKey || '').trim();
@@ -151,7 +130,7 @@ export default function App() {
     setGameItemsLoadingByKey((prev) => ({ ...prev, [key]: true }));
     setGameItemsErrorByKey((prev) => ({ ...prev, [key]: '' }));
     try {
-      const items = await fetchPublicGameItems(key, { itemsLimit: 100, throwOnError: true });
+      const items = await fetchPublicGameItems(key, { throwOnError: true });
       setRemoteGameItems((prev) => ({ ...prev, [key]: items }));
       gameItemsLoadedRef.current.add(key);
     } catch (err) {
@@ -161,58 +140,61 @@ export default function App() {
     }
   }, []);
 
-  const refreshRemoteApps = useCallback(async () => {
+  // Subscribe to published articles in Cloud Firestore
+  useEffect(() => {
+    setArticlesLoading(true);
+    setArticlesError('');
+    const unsub = subscribePublishedArticles(
+      (list) => {
+        setRemoteArticles(list);
+        setArticlesLoading(false);
+      },
+      (err) => {
+        setArticlesError(err.message);
+        setArticlesLoading(false);
+      }
+    );
+    return () => unsub();
+  }, [articlesRetryTick]);
+
+  // Subscribe to published games in Cloud Firestore
+  useEffect(() => {
+    setGamesLoading(true);
+    setGamesError('');
+    const unsub = subscribePublicGames(
+      (games) => {
+        setRemoteGames(games);
+        setGamesLoading(false);
+      },
+      (err) => {
+        setGamesError(err.message);
+        setGamesLoading(false);
+      }
+    );
+    return () => unsub();
+  }, [gamesRetryTick]);
+
+  // Subscribe to published apps in Cloud Firestore
+  useEffect(() => {
     setAppsLoading(true);
     setAppsError('');
-    try {
-      const list = await fetchPublicApps({ limit: APPS_PAGE_SIZE, offset: 0, throwOnError: true });
-      setRemoteApps(list);
-      setAppsOffset(list.length);
-      setAppsHasMore(list.length === APPS_PAGE_SIZE);
-      appsLoadedRef.current = true;
-    } catch (err) {
-      setAppsError(err.message);
-    } finally {
-      setAppsLoading(false);
-    }
-  }, []);
+    const unsub = subscribePublicApps(
+      (list) => {
+        setRemoteApps(list);
+        setAppsLoading(false);
+      },
+      (err) => {
+        setAppsError(err.message);
+        setAppsLoading(false);
+      }
+    );
+    return () => unsub();
+  }, [appsRetryTick]);
 
-  const loadMoreRemoteApps = useCallback(async () => {
-    if (appsLoadingMore || !appsHasMore) return;
-    setAppsLoadingMore(true);
-    setAppsError('');
-    try {
-      const batch = await fetchPublicApps({ limit: APPS_PAGE_SIZE, offset: appsOffset, throwOnError: true });
-      setRemoteApps((prev) => {
-        const seen = new Set(prev.map((a) => a.id));
-        return [...prev, ...batch.filter((a) => a && a.id && !seen.has(a.id))];
-      });
-      setAppsOffset((prev) => prev + batch.length);
-      setAppsHasMore(batch.length === APPS_PAGE_SIZE);
-    } catch (err) {
-      setAppsError(err.message);
-    } finally {
-      setAppsLoadingMore(false);
-    }
-  }, [appsHasMore, appsLoadingMore, appsOffset]);
-
-  // Fetch lightweight paginated articles metadata on initial mount
-  useEffect(() => {
-    refreshRemoteArticles();
-  }, [refreshRemoteArticles]);
-
-  // Fetch D1 games when visiting routes that display games (and lazy-fetch apps on /apps)
-  useEffect(() => {
-    if (
-      (path === '/' || path === '/games' || path.startsWith('/game/') || path === '/challenges' || path === '/search') &&
-      !gamesLoadedRef.current
-    ) {
-      refreshRemoteGames();
-    }
-    if (path === '/apps' && !appsLoadedRef.current) {
-      refreshRemoteApps();
-    }
-  }, [path, refreshRemoteGames, refreshRemoteApps]);
+  const articlesHasMore = false;
+  const articlesLoadingMore = false;
+  const appsHasMore = false;
+  const appsLoadingMore = false;
 
   const allArticles = remoteArticles;
   const allGames = remoteGames;
@@ -245,8 +227,9 @@ export default function App() {
 
   const navigate = useCallback((nextPath) => {
     const clean = nextPath || '/';
-    if (window.location.pathname !== clean) {
-      window.history.pushState({}, '', clean);
+    const browserPath = withBasePath(clean);
+    if (window.location.pathname !== browserPath) {
+      window.history.pushState({}, '', browserPath);
     }
     setPath(clean);
     setDrawerOpen(false);
@@ -332,6 +315,9 @@ export default function App() {
     if (path === '/admin') {
       return (
         <AdminPage
+          currentUser={currentUser}
+          authReady={authReady}
+          isAdmin={isAdmin}
           onArticlesChanged={refreshRemoteArticles}
           onGamesChanged={refreshRemoteGames}
           onAppsChanged={refreshRemoteApps}
@@ -513,7 +499,7 @@ export default function App() {
           </button>
 
           <button type="button" className="brand-btn" onClick={() => navigate('/')}>
-            <img src="/icons/icon-192.png" alt="شعار Nexa World" className="brand-logo" width="34" height="34" decoding="async" />
+            <img src={publicAsset('/icons/icon-192.png')} alt="شعار Nexa World" className="brand-logo" width="34" height="34" decoding="async" />
             <div>
               <div className="brand-title">Nexa World</div>
               <div className="brand-slogan">عالم المعرفة والتحديات التعليمية</div>
@@ -586,7 +572,7 @@ export default function App() {
         <div className="drawer-backdrop" onClick={() => setDrawerOpen(false)}>
           <aside className="drawer-panel" onClick={(e) => e.stopPropagation()} aria-label="القائمة الجانبية">
             <div style={{ display: 'flex', alignItems: 'center', gap: 10, padding: '6px 8px 14px', borderBottom: '1px solid var(--border)' }}>
-              <img src="/icons/icon-192.png" alt="شعار Nexa World" width="38" height="38" loading="lazy" decoding="async" style={{ borderRadius: 10 }} />
+              <img src={publicAsset('/icons/icon-192.png')} alt="شعار Nexa World" width="38" height="38" loading="lazy" decoding="async" style={{ borderRadius: 10 }} />
               <div>
                 <div style={{ fontWeight: 800 }}>Nexa World</div>
                 <div style={{ fontSize: '0.74rem', color: 'var(--cyan)' }}>عالم المعرفة والتحديات</div>
@@ -629,9 +615,28 @@ export default function App() {
             <button type="button" className="drawer-item" onClick={() => navigate('/cookies')}>سياسة ملفات الارتباط</button>
             <button type="button" className="drawer-item" onClick={() => navigate('/contact')}>اتصل بنا</button>
             <hr style={{ width: '100%', border: 0, borderTop: '1px solid var(--border)', margin: '8px 0' }} />
-            <button type="button" className="drawer-item" onClick={() => navigate('/admin')} style={{ color: 'var(--cyan)' }}>
-              لوحة التحكم (التطبيقات، المقالات، الألعاب)
-            </button>
+            {isAdmin ? (
+              <>
+                <button type="button" className="drawer-item" onClick={() => navigate('/admin')} style={{ color: 'var(--cyan)' }}>
+                  لوحة التحكم (التطبيقات، المقالات، الألعاب)
+                </button>
+                <button
+                  type="button"
+                  className="drawer-item"
+                  onClick={async () => {
+                    setDrawerOpen(false);
+                    await logoutAdmin().catch(() => {});
+                  }}
+                  style={{ color: 'var(--danger)' }}
+                >
+                  تسجيل خروج
+                </button>
+              </>
+            ) : (
+              <button type="button" className="drawer-item" onClick={() => navigate('/admin')} style={{ color: 'var(--text-muted)', fontSize: '0.86rem' }}>
+                دخول الإدارة
+              </button>
+            )}
           </aside>
         </div>
       )}
